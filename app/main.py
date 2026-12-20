@@ -811,6 +811,9 @@ async def health():
         "build": BUILD,
         "vobiz_configured": settings.vobiz_configured,
         "calls_today": stats["today"],
+        "database": db.backend(),
+        "database_ok": db.ping(),
+        "calls_total": stats["total"],
     })
 
 

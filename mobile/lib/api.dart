@@ -41,18 +41,28 @@ class Api {
   bool get isLoggedIn => _cookie != null;
 
   Future<bool> login(String username, String password) async {
-    final res = await http.post(
-      Uri.parse('$baseUrl/login'),
-      headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-      body: {'username': username, 'password': password},
-    );
-    final raw = res.headers['set-cookie'] ?? '';
-    final cookie = raw.split(';').first.trim();
-    if (!cookie.startsWith('rgt_session=')) return false;
-    _cookie = cookie;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_kCookie, cookie);
-    return true;
+    // Server 303 + Set-Cookie deta hai. Redirect follow karne par http package
+    // sirf final response ke headers deta hai, isliye cookie kho jata hai.
+    final client = http.Client();
+    try {
+      final request = http.Request('POST', Uri.parse('$baseUrl/login'))
+        ..followRedirects = false
+        ..headers['Content-Type'] = 'application/x-www-form-urlencoded'
+        ..bodyFields = {'username': username, 'password': password};
+      final streamed = await client.send(request);
+      final res = await http.Response.fromStream(streamed);
+
+      final raw = res.headers['set-cookie'] ?? '';
+      final cookie = raw.split(';').first.trim();
+      if (!cookie.startsWith('rgt_session=')) return false;
+
+      _cookie = cookie;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_kCookie, cookie);
+      return true;
+    } finally {
+      client.close();
+    }
   }
 
   Future<void> logout() async {

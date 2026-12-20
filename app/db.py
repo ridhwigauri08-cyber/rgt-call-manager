@@ -74,6 +74,20 @@ def fmt_duration(seconds) -> str:
 # connections
 # --------------------------------------------------------------------------
 
+def backend() -> str:
+    """Kaunsa database chal raha hai — health check me dikhta hai."""
+    return "postgres" if _USE_PG else "sqlite"
+
+
+def ping() -> bool:
+    """DB se ek query — connection zinda hai ya nahi."""
+    try:
+        q1("SELECT 1 AS ok")
+        return True
+    except Exception:
+        return False
+
+
 def _get_pool():
     global _pool
     if _pool is None:
