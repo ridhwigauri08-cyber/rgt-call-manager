@@ -64,3 +64,30 @@ Deploy ke baad URL milega: `https://<branch>-answer-support-questions.<region>.n
 - **Sarvam voice agent** ke HTTP tool ke roop me (MCP se halka raasta)
 - **Kisan / Admin app** me "support" chat ke liye
 - **Call manager** ke `/sync/enquiry` ka backup jawab engine
+
+## Deploy fail ho to (troubleshooting)
+
+| Error | Wajah | Fix |
+|---|---|---|
+| `Cannot find module '@neon/functions'` | Neon helper package resolve nahi hua | **fix ho gaya** — function ab sirf `pg` use karta hai |
+| `Cannot find module 'pg'` | function folder me install nahi | `cd neon-functions/answer-support-questions && npm install` |
+| `Function not found` / purana function gayab | `neon.ts` replace ho gaya tha | purane `neon.ts` me sirf naya entry **add** karein (replace na karein) |
+| `DATABASE_URL is not set` | env bind nahi hua | `--env DATABASE_URL=$DATABASE_URL` ya Neon branch env use karein |
+| `SyntaxError` / bundle fail | TS target purana | `--src` wala single-file deploy use karein |
+
+Deploy ke baad turant test:
+
+```bash
+curl -s https://<function-url>/ | head -c 200
+# {"ok":true,"function":"answer-support-questions","kb_entries":N,"database":true}
+```
+
+## Sync function ka deploy bhi fail ho raha ho
+
+Aapka purana `functions/lambda-sync.ts` `@neon/functions` import karta hai. Wo package
+resolve na ho to deploy fail hota hai. Do options:
+
+1. **Simple** — `import { attachDatabasePool } from "@neon/functions";` line aur
+   `attachDatabasePool(pool);` call hata dein. `pg` ka pool bina uske bhi chalta hai.
+2. `neon.ts` me dono functions ek saath rakhein (neeche example), warna ek deploy
+   dusre ko overwrite kar deta hai.

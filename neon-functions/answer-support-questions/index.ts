@@ -20,16 +20,13 @@
 
 import { Pool } from "pg";
 
-// @neon/functions optional hai — deploy ke waqt package na mile to bhi chale
-const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 3 });
-try {
-  const neonFns: any = await import("@neon/functions");
-  if (typeof neonFns?.attachDatabasePool === "function") {
-    neonFns.attachDatabasePool(pool);
-  }
-} catch {
-  // local/other runtime — pool normally band ho jayega
-}
+// Sirf `pg` — koi @neon/* package nahi, taaki deploy me resolve fail na ho.
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: 3,
+  idleTimeoutMillis: 10_000,
+  connectionTimeoutMillis: 5_000,
+});
 
 const STOPWORDS = new Set([
   "hai", "ka", "ki", "ke", "ko", "me", "mein", "se", "par", "aur", "the",
@@ -77,7 +74,7 @@ async function rank(question: string) {
   const { rows } = await pool.query<Entry>(
     `SELECT id, question, answer, category, source, tags, priority
        FROM kb_entries
-      WHERE active = 1
+      WHERE COALESCE(active, 1) = 1
       ORDER BY priority DESC, id DESC
       LIMIT 500`,
   );
@@ -118,7 +115,7 @@ export default {
 
     if (request.method === "GET") {
       const { rows } = await pool.query<{ n: string }>(
-        "SELECT COUNT(*)::text AS n FROM kb_entries WHERE active = 1",
+        "SELECT COUNT(*)::text AS n FROM kb_entries WHERE COALESCE(active, 1) = 1",
       );
       return json({
         ok: true,
