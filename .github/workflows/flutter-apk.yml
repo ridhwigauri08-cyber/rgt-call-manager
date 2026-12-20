@@ -50,6 +50,15 @@ jobs:
             flutter create --platforms=android --org com.rgtgolagaddi --project-name rgt_call_manager .
           fi
 
+      - name: Set compileSdk 35 (plugin compatibility)
+        working-directory: mobile
+        run: |
+          GRADLE=android/app/build.gradle
+          if [ -f "$GRADLE" ]; then
+            sed -i -E 's/compileSdk(Version)?[ =]+[0-9]+/compileSdk = 35/; s/compileSdk = flutter\.compileSdkVersion/compileSdk = 35/' "$GRADLE"
+            grep -n "compileSdk" "$GRADLE" | head -3
+          fi
+
       - name: Add INTERNET permission
         working-directory: mobile
         run: |
