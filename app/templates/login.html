@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login · {{ org }} Call Manager</title>
+  <link rel="stylesheet" href="/static/style.css?v=1">
+</head>
+<body class="login-body">
+  <form class="login-card" method="post" action="/login">
+    <span class="logo big">RGT</span>
+    <h1>{{ org }}</h1>
+    <p class="muted">Call Manager · {{ main_number }}</p>
+    {% if error %}<div class="flash bad">{{ error }}</div>{% endif %}
+    <label>Username<input type="text" name="username" autocomplete="username" required autofocus></label>
+    <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+    <button class="btn primary" type="submit">Login</button>
+    <small class="muted">Build {{ BUILD }}</small>
+  </form>
+</body>
+</html>

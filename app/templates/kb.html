@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Knowledge Base{% endblock %}
+{% block heading %}Knowledge base{% endblock %}
+{% block actions %}
+  <a class="btn" href="/import">Import from apps</a>
+  <a class="btn" href="/summary">Master summary</a>
+{% endblock %}
+
+{% block content %}
+<section class="kpis small">
+  <div class="kpi"><span>Total entries</span><strong>{{ stats.total }}</strong></div>
+  {% for row in stats.by_source %}
+    <div class="kpi"><span>{{ sources.get(row.source, row.source) }}</span><strong>{{ row.n }}</strong></div>
+  {% endfor %}
+</section>
+
+<div class="grid two">
+  <section class="card">
+    <h2>Naya entry add karein</h2>
+    <form method="post" action="/kb/add" class="stack">
+      <label>Question / topic
+        <input type="text" name="question" placeholder="Jaise: 40x60 plot ka rate kya hai?" required>
+      </label>
+      <label>Answer
+        <textarea name="answer" rows="4" placeholder="Jo jawab agent ko dena hai" required></textarea>
+      </label>
+      <label>Category
+        <select name="category">
+          {% for key, meta in QUERY_TYPES.items() %}
+            <option value="{{ key }}">{{ meta.label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Tags (optional)
+        <input type="text" name="tags" placeholder="plot, rate, gola gaddi">
+      </label>
+      <button class="btn primary" type="submit">Save entry</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Filter</h2>
+    <form method="get" class="stack">
+      <input type="search" name="q" value="{{ q }}" placeholder="Search question/answer">
+      <select name="category">
+        <option value="">Sab category</option>
+        {% for key, meta in QUERY_TYPES.items() %}
+          <option value="{{ key }}" {{ 'selected' if category == key else '' }}>{{ meta.label }}</option>
+        {% endfor %}
+      </select>
+      <select name="source">
+        <option value="">Sab source</option>
+        {% for key, label in sources.items() %}
+          <option value="{{ key }}" {{ 'selected' if source == key else '' }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn" type="submit">Apply</button>
+    </form>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Entries ({{ entries|length }})</h2>
+  {% for entry in entries %}
+    <details class="kb-entry">
+      <summary>
+        <span class="pill {{ entry.category }}">{{ query_label(entry.category) }}</span>
+        <strong>{{ entry.question or '(no question)' }}</strong>
+        <small>{{ sources.get(entry.source, entry.source) }}</small>
+      </summary>
+      <form method="post" action="/kb/{{ entry.id }}/update" class="stack">
+        <label>Question<input type="text" name="question" value="{{ entry.question or '' }}"></label>
+        <label>Answer<textarea name="answer" rows="3">{{ entry.answer or '' }}</textarea></label>
+        <label>Category
+          <select name="category">
+            {% for key, meta in QUERY_TYPES.items() %}
+              <option value="{{ key }}" {{ 'selected' if entry.category == key else '' }}>{{ meta.label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Tags<input type="text" name="tags" value="{{ entry.tags or '' }}"></label>
+        <div class="row">
+          <button class="btn primary" type="submit">Update</button>
+        </div>
+      </form>
+      <form method="post" action="/kb/{{ entry.id }}/delete" onsubmit="return confirm('Entry delete karein?')">
+        <button class="btn danger" type="submit">Delete</button>
+      </form>
+    </details>
+  {% else %}
+    <p class="muted">Koi entry nahi mili. Import page se admin app / khatabook ka export upload karein.</p>
+  {% endfor %}
+</section>
+{% endblock %}

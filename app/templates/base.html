@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Dashboard{% endblock %} · {{ org }}</title>
+  <link rel="stylesheet" href="/static/style.css?v=1">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand">
+      <span class="logo">RGT</span>
+      <div><strong>{{ org }}</strong><small>Call Manager</small></div>
+    </div>
+    <nav>
+      <a href="/" class="{{ 'on' if nav == 'dashboard' else '' }}">Dashboard</a>
+      <a href="/calls" class="{{ 'on' if nav == 'calls' else '' }}">Call Records</a>
+      <a href="/enquiries" class="{{ 'on' if nav == 'enquiries' else '' }}">Enquiries</a>
+      <a href="/plan" class="{{ 'on' if nav == 'plan' else '' }}">Outbound Plan</a>
+      <a href="/kb" class="{{ 'on' if nav == 'kb' else '' }}">Knowledge Base</a>
+      <a href="/summary" class="{{ 'on' if nav == 'summary' else '' }}">Master Summary</a>
+      <a href="/import" class="{{ 'on' if nav == 'import' else '' }}">Import Data</a>
+      <a href="/settings" class="{{ 'on' if nav == 'settings' else '' }}">Settings</a>
+    </nav>
+    <div class="side-foot">
+      <div class="num">Main enquiry<br><strong>{{ main_number }}</strong></div>
+      <form method="post" action="/logout"><button class="link">Logout</button></form>
+    </div>
+  </aside>
+
+  <main>
+    <header class="top">
+      <h1>{% block heading %}{% endblock %}</h1>
+      <div class="top-actions">{% block actions %}{% endblock %}</div>
+    </header>
+
+    {% if msg %}<div class="flash ok">{{ msg }}</div>{% endif %}
+    {% if error %}<div class="flash bad">{{ error }}</div>{% endif %}
+
+    {% block content %}{% endblock %}
+
+    <footer class="stamp">Build {{ BUILD }} · {{ org }} · data local server par</footer>
+  </main>
+</div>
+</body>
+</html>

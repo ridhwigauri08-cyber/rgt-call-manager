@@ -1,0 +1,41 @@
+# Mobile app (Flutter) — Shubh ke liye
+
+Backend wahi hai jo repo root me hai (`app/`), yeh sirf phone app hai.
+
+## Kya karta hai
+| Tab | Kaam |
+|---|---|
+| Dashboard | inbound calls, answer rate, missed, outbound pending, topic breakdown |
+| Calls | call list + detail (topic, duration, summary, recording URL) |
+| Plan | outbound plan: priority, jawab, script, status update |
+| Enquiries | open queries, wahin se jawab likhna (KB + outbound call me judta hai) |
+
+Login wahi admin username/password hai jo dashboard par hai (session cookie).
+
+## Chalana
+```bash
+cd mobile
+flutter pub get
+flutter run --dart-define=API_BASE=https://calls.yourdomain.com
+```
+Server URL app ke login screen par bhi daal sakte hain — save ho jata hai.
+
+## Build
+```bash
+flutter build apk --release          # Android (kisan/admin jaise native apps)
+flutter build appbundle --release    # Play Store ke liye
+```
+
+## Backend endpoints jo use hote hain
+| Method | Path | Kaam |
+|---|---|---|
+| POST | `/login` | session cookie |
+| GET | `/api/stats` | dashboard numbers |
+| GET | `/api/calls?days=30` | call list |
+| GET | `/api/plan` | outbound plan |
+| POST | `/api/plan/{id}/status` | status update |
+| GET | `/api/enquiries` | enquiry inbox |
+| POST | `/api/enquiries/{id}/answer` | jawab save |
+
+> Yeh app sandbox me **compile nahi hui** (Flutter SDK wahan nahi hai). `flutter analyze`
+> chala kar pehli baar build karein; error aaye to bhej dein, theek kar dunga.

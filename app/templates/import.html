@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Import Data{% endblock %}
+{% block heading %}Import data (admin app / Khatabook / call app){% endblock %}
+
+{% block content %}
+<div class="grid two">
+  <section class="card">
+    <h2>File upload karein</h2>
+    <form method="post" action="/import" enctype="multipart/form-data" class="stack">
+      <label>Source
+        <select name="source">
+          <option value="admin_app">RGT Admin App export (plots, rate, availability)</option>
+          <option value="khatabook">Khatabook export (party, phone, balance)</option>
+          <option value="call_app">Call management app (instructions, notes)</option>
+        </select>
+      </label>
+      <label>File (.csv ya .xlsx)
+        <input type="file" name="file" accept=".csv,.xlsx,.xlsm,.txt" required>
+      </label>
+      <button class="btn primary" type="submit">Import</button>
+    </form>
+    <p class="muted small">
+      Column ke naam khud pehchane jaate hain: question/query/topic, answer/detail/description,
+      name/party, phone/mobile, amount/balance. Export me header row zaroori hai.
+    </p>
+  </section>
+
+  <section class="card">
+    <h2>Kya kya import hota hai</h2>
+    <ul class="insights">
+      <li><strong>Admin app:</strong> plot/product, rate aur availability knowledge base me chale jaate hain.</li>
+      <li><strong>Khatabook:</strong> party ka naam, phone aur balance customer record me + ledger me.</li>
+      <li><strong>Call app:</strong> jo instructions/policies wahan likhi hain, wo KB entries ban jaati hain.</li>
+      <li>Har entry ka source save hota hai, taaki Master Summary me pata rahe kahan se aayi.</li>
+    </ul>
+  </section>
+</div>
+
+{% if report %}
+<section class="card">
+  <h2>Import report — {{ report.filename }}</h2>
+  <dl class="facts inline-facts">
+    <dt>Source</dt><dd>{{ report.source_label }}</dd>
+    <dt>Rows padhe</dt><dd>{{ report.rows }}</dd>
+    <dt>KB entries bane</dt><dd>{{ report.kb_added }}</dd>
+    <dt>Customers</dt><dd>{{ report.customers }}</dd>
+    <dt>Ledger rows</dt><dd>{{ report.ledger }}</dd>
+    <dt>Skip hue</dt><dd>{{ report.skipped }}</dd>
+  </dl>
+  {% if report.columns %}
+    <p class="muted small">Columns mapped:
+      {% for key, col in report.columns.items() %}{{ key }} → "{{ col }}"; {% endfor %}
+    </p>
+  {% endif %}
+  {% if report.notes %}
+    <div class="flash bad">{{ report.notes|join(' · ') }}</div>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Import history</h2>
+  <table class="table compact">
+    <thead><tr><th>Time</th><th>Source</th><th>File</th><th>Rows</th><th>Note</th></tr></thead>
+    <tbody>
+      {% for row in history %}
+        <tr>
+          <td>{{ to_ist(row.imported_at) }}</td>
+          <td>{{ sources.get(row.source, row.source) }}</td>
+          <td>{{ row.filename }}</td>
+          <td>{{ row.rows }}</td>
+          <td class="muted small">{{ row.note or '—' }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="muted">Abhi koi import nahi hua.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

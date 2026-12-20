@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block heading %}Settings{% endblock %}
+
+{% block content %}
+<div class="grid two">
+  <section class="card">
+    <h2>Call routing</h2>
+    <form method="post" action="/settings" class="stack">
+      <label>Shubh ka number (jahan inbound calls forward hongi)
+        <input type="text" name="agent_numbers" value="{{ agents|join(', ') }}"
+               placeholder="9876543210, 9876543211">
+      </label>
+      <p class="muted small">Comma se alag karke ek se zyada number de sakte hain — pehla answer karne wala bridge ho jayega.</p>
+      <label>Backup number (optional)
+        <input type="text" name="backup_number" value="{{ backup }}" placeholder="9876543212">
+      </label>
+      <label>Greeting jo caller ko sunai jayegi
+        <textarea name="greeting_text" rows="3">{{ greeting }}</textarea>
+      </label>
+      <label>Outbound mode
+        <select name="outbound_mode">
+          <option value="agent_first" {{ 'selected' if outbound_mode == 'agent_first' else '' }}>Pehle agent, phir customer (recommended)</option>
+          <option value="customer_first" {{ 'selected' if outbound_mode == 'customer_first' else '' }}>Pehle customer, phir agent</option>
+        </select>
+      </label>
+      <button class="btn primary" type="submit">Save settings</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Vobiz connection</h2>
+    <p>Status:
+      {% if vobiz_ok %}<span class="pill answered">Configured</span>
+      {% else %}<span class="pill missed">Not configured</span>{% endif %}
+    </p>
+    <p class="muted small">Auth ID aur token .env file me rakhein (VOBIZ_AUTH_ID, VOBIZ_AUTH_TOKEN).
+      Browser me kabhi na daalein.</p>
+
+    <h3>Vobiz console me yeh URLs daalein</h3>
+    <dl class="facts">
+      <dt>Answer URL</dt><dd class="mono">{{ webhook_answer }}</dd>
+      <dt>Hangup URL</dt><dd class="mono">{{ webhook_hangup }}</dd>
+      <dt>Recording callback</dt><dd class="mono">{{ webhook_recording }}</dd>
+    </dl>
+    <p class="muted small">Number 8310433838 ke application me Answer URL set karein. WEBHOOK_TOKEN set hone par
+      har URL me <code>?token=...</code> jud jata hai.</p>
+
+    <h3>Health check</h3>
+    <p class="mono small"><a href="/api/health">/api/health</a></p>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Sync — Kisan app / Admin app / Khatabook</h2>
+  <p class="muted small">Teeno app in URLs par POST karein (JSON). HMAC signature header
+    <code>X-RGT-Signature</code> ya simple <code>?token=</code> se auth hota hai.
+    {% if sync_secret_set %}<strong>SYNC_SECRET set hai.</strong>{% else %}SYNC_SECRET set nahi hai — abhi bina auth khula hai.{% endif %}</p>
+  <dl class="facts">
+    <dt>Naya enquiry</dt><dd class="mono">{{ sync_urls.enquiry }}</dd>
+    <dt>Khatabook rows</dt><dd class="mono">{{ sync_urls.ledger }}</dd>
+    <dt>Admin catalog</dt><dd class="mono">{{ sync_urls.catalog }}</dd>
+  </dl>
+  <p class="muted small">Outbox: {{ sync_stats.outbox_pending }} pending,
+    {{ sync_stats.outbox_failed }} failed. Enquiries page par "Push to apps" se retry hota hai.</p>
+
+  <h3>Connector URLs (yahan se data wapas jaata hai)</h3>
+  <form method="post" action="/settings/connectors" class="stack">
+    <label>Kisan app base URL
+      <input type="text" name="kisan_url" value="{{ connectors.kisan_app.base_url or '' }}" placeholder="https://kisan.yourdomain.com">
+    </label>
+    <label>Kisan app token
+      <input type="text" name="kisan_token" value="{{ connectors.kisan_app.token or '' }}" placeholder="shared token">
+    </label>
+    <label>Admin app base URL
+      <input type="text" name="admin_url" value="{{ connectors.admin_app.base_url or '' }}" placeholder="https://admin.yourdomain.com">
+    </label>
+    <label>Admin app token
+      <input type="text" name="admin_token" value="{{ connectors.admin_app.token or '' }}">
+    </label>
+    <label>Khatabook base URL
+      <input type="text" name="khatabook_url" value="{{ connectors.khatabook.base_url or '' }}" placeholder="https://khatabook.yourdomain.com">
+    </label>
+    <label>Khatabook token
+      <input type="text" name="khatabook_token" value="{{ connectors.khatabook.token or '' }}">
+    </label>
+    <button class="btn primary" type="submit">Save connectors</button>
+  </form>
+  <p class="muted small">Push endpoint har app me: <code>POST {base_url}/sync/event</code>
+    with body <code>{event, payload, from}</code>.</p>
+</section>
+
+<section class="card">
+  <h2>Build</h2>
+  <p class="muted small">{{ BUILD }} · data file: rgt_calls.sqlite3 · server: {{ settings.base_url }}</p>
+</section>
+{% endblock %}

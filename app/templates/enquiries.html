@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Enquiries{% endblock %}
+{% block heading %}Enquiry inbox — Kisan app, Admin app, calls{% endblock %}
+{% block actions %}
+  <form method="post" action="/sync/flush" class="inline">
+    <button class="btn" type="submit">Push to apps</button>
+  </form>
+  <a class="btn" href="/plan">Outbound plan</a>
+{% endblock %}
+
+{% block content %}
+<section class="kpis small">
+  <div class="kpi warn"><span>Open (jawab nahi mila)</span><strong>{{ sync_stats.open }}</strong></div>
+  <div class="kpi"><span>Answered</span><strong>{{ sync_stats.answered }}</strong></div>
+  <div class="kpi"><span>Total enquiries</span><strong>{{ sync_stats.total }}</strong></div>
+  <div class="kpi"><span>Outbox pending</span><strong>{{ sync_stats.outbox_pending }}</strong></div>
+  <div class="kpi"><span>Outbox failed</span><strong>{{ sync_stats.outbox_failed }}</strong></div>
+</section>
+
+<div class="filters">
+  <a class="chip {{ 'on' if not status else '' }}" href="/enquiries">Sab</a>
+  <a class="chip {{ 'on' if status == 'open' else '' }}" href="/enquiries?status=open">Open</a>
+  <a class="chip {{ 'on' if status == 'answered' else '' }}" href="/enquiries?status=answered">Answered</a>
+</div>
+
+{% for item in items %}
+<section class="card plan-item">
+  <div class="plan-head">
+    <div>
+      <h3>{{ item.name or fmt_phone(item.phone) }}
+        <span class="pill {{ item.status }}">{{ item.status }}</span></h3>
+      <p class="muted small">
+        {{ fmt_phone(item.phone) }} · {{ sources.get(item.source, item.source) }}
+        · {{ query_label(item.query_type) }} · {{ to_ist(item.created_at) }}
+        {% if item.product %} · {{ item.product }}{% endif %}
+      </p>
+    </div>
+  </div>
+
+  <div class="grid two">
+    <div>
+      <h4>Query</h4>
+      <p class="answer">{{ item.query_text or '—' }}</p>
+    </div>
+    <div>
+      <h4>Jawab {% if item.answer_source %}({{ sources.get(item.answer_source, item.answer_source) }}){% endif %}</h4>
+      <p class="answer">{{ item.answer_text or 'Abhi jawab nahi mila — neeche likh kar save karein.' }}</p>
+    </div>
+  </div>
+
+  <form method="post" action="/enquiries/{{ item.id }}/answer" class="stack">
+    <label>Jawab likhein (yeh knowledge base me bhi save hoga aur customer ko outbound call me use hoga)
+      <textarea name="answer" rows="3" placeholder="Admin se confirm karke jawab likhein">{{ item.answer_text or '' }}</textarea>
+    </label>
+    <div class="row">
+      <button class="btn primary" type="submit">Save answer &amp; queue call</button>
+      <label class="inline-check"><input type="checkbox" name="create_kb" value="1" checked> KB entry banayein</label>
+    </div>
+  </form>
+</section>
+{% else %}
+<section class="card">
+  <p class="muted">Koi enquiry nahi. Kisan app / Admin app se enquiry aane par yahan dikhegi.</p>
+</section>
+{% endfor %}
+{% endblock %}
