@@ -60,3 +60,7 @@ URL save ho jata hai; agli baar sirf password maangega.
 | Team (admin + executive, password change) | More → Team |
 | Instructions / About | More |
 | Data reset (admin only) | More → Data reset |
+
+## Build note
+
+Release build me lint disabled hai (plugin lint crash), INTERNET permission auto add hoti hai.
