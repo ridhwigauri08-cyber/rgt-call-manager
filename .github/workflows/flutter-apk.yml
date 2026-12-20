@@ -1,0 +1,79 @@
+name: Flutter APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/**"
+  pull_request:
+    paths:
+      - "mobile/**"
+  workflow_dispatch:
+  release:
+    types: [published]
+
+concurrency:
+  group: flutter-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Pub get
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Analyze (non-blocking)
+        working-directory: mobile
+        continue-on-error: true
+        run: flutter analyze
+
+      - name: Build APK
+        working-directory: mobile
+        run: |
+          flutter build apk --release \
+            --dart-define=API_BASE=${{ vars.APP_BASE_URL || 'https://calls.yourdomain.com' }}
+
+      - name: Rename APK
+        run: |
+          mkdir -p dist
+          cp mobile/build/app/outputs/flutter-apk/app-release.apk \
+             "dist/rgt-call-manager-${GITHUB_SHA::7}.apk"
+          ls -lh dist
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rgt-call-manager-apk
+          path: dist/*.apk
+          retention-days: 30
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.apk
+          generate_release_notes: true

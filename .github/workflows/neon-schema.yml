@@ -1,0 +1,53 @@
+name: Neon schema
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/schema.sql"
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Neon par schema apply karna hai? 'yes' likhein"
+        required: true
+        default: "no"
+
+concurrency:
+  group: neon-schema
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: Apply schema to Neon
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: github.event_name != 'workflow_dispatch' || github.event.inputs.confirm == 'yes'
+
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secret
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::DATABASE_URL secret set nahi hai (Settings -> Secrets -> Actions)"
+            exit 1
+          fi
+          echo "DATABASE_URL mil gaya"
+
+      - name: psql client
+        run: psql --version
+
+      - name: Apply schema
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f app/schema.sql
+
+      - name: Verify tables
+        run: |
+          psql "$DATABASE_URL" -c "\dt" | tee tables.txt
+          for t in calls customers enquiries kb_entries plan_items outbox sync_events settings connectors; do
+            grep -q "$t" tables.txt || { echo "::error::table missing: $t"; exit 1; }
+          done
+          echo "Saari tables maujood hain"
