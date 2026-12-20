@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 
 import psycopg
 from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.applications import Starlette
 from starlette.responses import JSONResponse
 from starlette.routing import Mount, Route
@@ -29,7 +30,18 @@ DATABASE_URL = os.environ.get("DATABASE_URL", "")
 MCP_TOKEN = os.environ.get("MCP_TOKEN", "")
 MCP_PATH = os.environ.get("MCP_PATH", "/mcp")
 
-mcp = FastMCP("rgt-gola-gaddi", stateless_http=True)
+# Sarvam (aur koi bhi remote client) apne Host header ke saath aata hai — Render ka
+# domain allow karna zaroori hai, warna SDK DNS-rebinding protection 421 deta hai.
+mcp = FastMCP(
+    "rgt-gola-gaddi",
+    stateless_http=True,
+    streamable_http_path=MCP_PATH,
+    transport_security=TransportSecuritySettings(
+        enable_dns_rebinding_protection=False,
+        allowed_hosts=["*"],
+        allowed_origins=["*"],
+    ),
+)
 
 
 # --------------------------------------------------------------------------

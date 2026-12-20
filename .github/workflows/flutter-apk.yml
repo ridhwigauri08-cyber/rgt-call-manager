@@ -50,6 +50,17 @@ jobs:
             flutter create --platforms=android --org com.rgtgolagaddi --project-name rgt_call_manager .
           fi
 
+      - name: Add INTERNET permission
+        working-directory: mobile
+        run: |
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          if grep -q 'android.permission.INTERNET' "$MANIFEST"; then
+            echo "INTERNET permission pehle se hai"
+          else
+            sed -i '0,/<application/s//<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' "$MANIFEST"
+            grep -q 'android.permission.INTERNET' "$MANIFEST" && echo "INTERNET permission add ho gayi"
+          fi
+
       - name: Pub get
         working-directory: mobile
         run: flutter pub get
