@@ -48,3 +48,15 @@ URL save ho jata hai; agli baar sirf password maangega.
 
 > Release APK me `INTERNET` permission build ke waqt add hoti hai
 > (`.github/workflows/flutter-apk.yml`), warna "Failed host lookup" aata hai.
+
+## v3 features
+
+| Feature | Kahan |
+|---|---|
+| Branding + logo | login screen, app bar, About |
+| 2-card dashboard | Home tab |
+| KB add / delete / upload (CSV-XLSX) | More → Knowledge Base |
+| Call audio upload (Sarvam STT) | More → Call audio upload |
+| Team (admin + executive, password change) | More → Team |
+| Instructions / About | More |
+| Data reset (admin only) | More → Data reset |
