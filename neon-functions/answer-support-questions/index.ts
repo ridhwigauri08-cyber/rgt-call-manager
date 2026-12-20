@@ -19,10 +19,17 @@
  */
 
 import { Pool } from "pg";
-import { attachDatabasePool } from "@neon/functions";
 
+// @neon/functions optional hai — deploy ke waqt package na mile to bhi chale
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 3 });
-attachDatabasePool(pool);
+try {
+  const neonFns: any = await import("@neon/functions");
+  if (typeof neonFns?.attachDatabasePool === "function") {
+    neonFns.attachDatabasePool(pool);
+  }
+} catch {
+  // local/other runtime — pool normally band ho jayega
+}
 
 const STOPWORDS = new Set([
   "hai", "ka", "ki", "ke", "ko", "me", "mein", "se", "par", "aur", "the",
