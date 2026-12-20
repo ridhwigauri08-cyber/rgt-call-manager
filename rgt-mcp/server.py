@@ -199,23 +199,55 @@ def save_query(phone: str, question: str) -> str:
 _inner = mcp.streamable_http_app()
 
 
+def _valid_keys() -> list[str]:
+    """MCP_TOKEN me comma se ek se zyada key (rotation ke liye)."""
+    return [k.strip() for k in MCP_TOKEN.split(",") if k.strip()]
+
+
+def _request_keys(scope) -> list[str]:
+    """Client key kahan bhej sakta hai — sab jagah check karte hain."""
+    headers = dict(scope.get("headers") or [])
+
+    def header(name: bytes) -> str:
+        return headers.get(name, b"").decode().strip()
+
+    found = []
+    auth = header(b"authorization")
+    if auth:
+        found.append(auth[7:].strip() if auth.lower().startswith("bearer ") else auth)
+    for name in (b"x-api-key", b"api-key", b"x-mcp-key", b"x-auth-token"):
+        value = header(name)
+        if value:
+            found.append(value)
+    for pair in scope.get("query_string", b"").decode().split("&"):
+        key, _, value = pair.partition("=")
+        if key in {"token", "key", "api_key", "apiKey"} and value:
+            found.append(value)
+    return found
+
+
 class TokenGuard:
-    """Chhota ASGI middleware — MCP_TOKEN set ho to token ke bina request reject."""
+    """API key ya Bearer token — jo bhi client bheje, chalta hai.
+
+    MCP_TOKEN set ho to key ke bina koi request andar nahi jaati.
+    """
 
     def __init__(self, app):
         self.app = app
 
+    # Health check aur root par auth nahi — Render ka health check isi par chalta hai
+    OPEN_PATHS = {"/api/health", "/"}
+
     async def __call__(self, scope, receive, send):
-        if scope["type"] == "http" and MCP_TOKEN:
-            headers = dict(scope.get("headers") or [])
-            auth = headers.get(b"authorization", b"").decode()
-            query = scope.get("query_string", b"").decode()
-            token_ok = (
-                auth == f"Bearer {MCP_TOKEN}"
-                or f"token={MCP_TOKEN}" in query
-            )
-            if not token_ok:
-                response = JSONResponse({"error": "unauthorized"}, status_code=401)
+        path = scope.get("path", "") if scope["type"] == "http" else ""
+        if scope["type"] == "http" and MCP_TOKEN and path not in self.OPEN_PATHS:
+            valid = _valid_keys()
+            given = _request_keys(scope)
+            if not any(key in valid for key in given):
+                response = JSONResponse(
+                    {"error": "unauthorized", "hint": "Bearer token ya X-API-Key bhejein"},
+                    status_code=401,
+                )
                 await response(scope, receive, send)
                 return
         await self.app(scope, receive, send)
@@ -227,6 +259,7 @@ async def health(request):
         "server": "rgt-mcp",
         "mcp_path": MCP_PATH,
         "auth": bool(MCP_TOKEN),
+        "auth_modes": ["Authorization: Bearer", "X-API-Key", "?token="],
         "database": bool(DATABASE_URL),
         "tools": ["plot_rate", "available_plots", "office_info",
                   "customer_balance", "customer_history", "save_query"],
