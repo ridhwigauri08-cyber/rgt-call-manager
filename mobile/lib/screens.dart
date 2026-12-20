@@ -1,4 +1,3 @@
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
@@ -737,23 +736,10 @@ class _KbPageState extends State<KbPage> {
   }
 
   Future<void> _upload() async {
-    const group = XTypeGroup(label: 'Data file', extensions: ['csv', 'xlsx']);
-    final picked = await openFile(acceptedTypeGroups: const [group]);
-    final path = picked?.path;
-    if (path == null) return;
-    setState(() => _busy = true);
-    try {
-      final res = await widget.api.uploadKb(path, 'admin_app');
-      final report = res['report'] ?? {};
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('Import: ${report['kb_added'] ?? 0} entries, ${report['rows'] ?? 0} rows')));
-      _reload();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Upload fail: $e')));
-    }
-    if (mounted) setState(() => _busy = false);
+    // CSV/XLSX upload dashboard se hota hai (browser me file picker).
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Bulk CSV/XLSX upload dashboard (web) se karein — '
+            'yahan se entry add/delete kar sakte hain')));
   }
 
   @override
@@ -1091,16 +1077,8 @@ class _AudioPageState extends State<AudioPage> {
   Map<String, dynamic>? _result;
 
   Future<void> _pick() async {
-    const group = XTypeGroup(
-      label: 'Audio',
-      extensions: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'amr'],
-    );
-    final picked = await openFile(acceptedTypeGroups: const [group]);
-    if (picked == null) return;
-    setState(() {
-      _path = picked.path;
-      _name = picked.name;
-    });
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Audio upload dashboard (web) se karein — server par transcript banta hai')));
   }
 
   Future<void> _upload() async {
