@@ -4,7 +4,6 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "pg": "^8.13.0",
-    "@neon/functions": "^0.1.0"
+    "pg": "^8.13.0"
   }
 }
