@@ -1,1 +1,31 @@
 
+# secrets
+.env
+*.env.local
+data/
+session.key
+
+# python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# flutter
+mobile/.dart_tool/
+mobile/build/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/android/.gradle/
+mobile/ios/Pods/
+*.iml
+
+# os
+.DS_Store
+Thumbs.db
+
+# backups
+*.sql
+!app/schema.sql
+!app/schema_sqlite.sql
