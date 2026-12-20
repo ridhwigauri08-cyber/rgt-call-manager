@@ -16,11 +16,15 @@ if not _pg_uri:
 
 os.environ["DATABASE_URL"] = _pg_uri
 os.environ.setdefault("DATA_DIR", tempfile.mkdtemp(prefix="rgt-test-"))
-os.environ.setdefault("SESSION_SECRET", "test-secret-key")
-os.environ.setdefault("ADMIN_USER", "admin")
-os.environ.setdefault("ADMIN_PASSWORD", "test123")
-os.environ.setdefault("AGENT_NUMBERS", "919876543210")
-os.environ.setdefault("MAIN_ENQUIRY_NUMBER", "8310433838")
-os.environ.setdefault("APP_BASE_URL", "https://calls.example.com")
-os.environ.setdefault("WEBHOOK_TOKEN", "")
-os.environ.setdefault("SYNC_SECRET", "")
+# Force — CI/runner ka env test ko affect na kare
+os.environ["SESSION_SECRET"] = "test-secret-key"
+os.environ["ADMIN_USER"] = "admin"
+os.environ["ADMIN_PASSWORD"] = "test123"
+os.environ["AGENT_NUMBERS"] = "919876543210"
+os.environ["AGENT_DIRECT_NUMBER"] = "08064269488"
+os.environ["MAIN_ENQUIRY_NUMBER"] = "8310433838"
+os.environ["APP_BASE_URL"] = "https://calls.example.com"
+os.environ["WEBHOOK_TOKEN"] = ""
+os.environ["SYNC_SECRET"] = ""
+os.environ["KHATABOOK_KEYS"] = ""
+os.environ["VOICE_WEBHOOK_SECRET"] = ""
