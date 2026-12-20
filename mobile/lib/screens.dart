@@ -1,15 +1,30 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
 
+const _navy = Color(0xFF0F1D38);
 const _amber = Color(0xFFD98A1F);
 const _green = Color(0xFF1F8A55);
 const _red = Color(0xFFC0392B);
+const _teal = Color(0xFF12796B);
+
+const brands = <List<String>>[
+  ['assets/brands/rgt_smart_choice.png', 'RGT The Smart Choice'],
+  ['assets/brands/rgt_mandi_godi.jpeg', 'RGT Mandi Godi'],
+  ['assets/brands/rgt_nexus_hub.png', 'RGT Nexus Hub'],
+  ['assets/brands/rgt_modern_hospital.png', 'RGT Modern Hospital'],
+  ['assets/brands/rgt_world_school.png', 'RGT World School'],
+  ['assets/brands/velvet_crown.jpeg', 'Velvet Crown Marriage Hall'],
+  ['assets/brands/bhojpatra_notebook.png', 'Bhojpatra Notebook'],
+  ['assets/brands/sidhnath_mandir_seva.jpeg', 'Baba Sidhhnath Mandir Jirnodhar Seva'],
+  ['assets/brands/sidhnath_memorial_foundation.jpeg', 'RGT Jai Baba Sidhnath Memorial'],
+];
 
 Widget _pill(String text, Color color) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: color.withAlpha(28),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(text, style: TextStyle(fontSize: 11, color: color)),
@@ -34,14 +49,13 @@ Color _statusColor(String status) {
 }
 
 class _Loader extends StatelessWidget {
-  const _Loader({super.key});
+  const _Loader();
   @override
-  Widget build(BuildContext context) =>
-      const Center(child: CircularProgressIndicator());
+  Widget build(BuildContext context) => const Center(child: CircularProgressIndicator());
 }
 
 class _ErrorBox extends StatelessWidget {
-  const _ErrorBox(this.message, this.onRetry, {super.key});
+  const _ErrorBox(this.message, this.onRetry);
   final String message;
   final VoidCallback onRetry;
 
@@ -81,64 +95,123 @@ class _DashboardTabState extends State<DashboardTab> {
     _future = widget.api.stats();
   }
 
+  void _reload() => setState(() => _future = widget.api.stats());
+
   @override
   Widget build(BuildContext context) {
     return RefreshIndicator(
-      onRefresh: () async => setState(() => _future = widget.api.stats()),
+      onRefresh: () async => _reload(),
       child: FutureBuilder<Map<String, dynamic>>(
         future: _future,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const _Loader();
-          }
-          if (snapshot.hasError) {
-            return _ErrorBox('${snapshot.error}',
-                () => setState(() => _future = widget.api.stats()));
-          }
+          if (snapshot.connectionState == ConnectionState.waiting) return const _Loader();
+          if (snapshot.hasError) return _ErrorBox('${snapshot.error}', _reload);
+
           final stats = (snapshot.data?['stats'] ?? {}) as Map<String, dynamic>;
           final plan = (snapshot.data?['plan'] ?? {}) as Map<String, dynamic>;
           final kb = (snapshot.data?['kb'] ?? {}) as Map<String, dynamic>;
           final topics = (snapshot.data?['query_types'] ?? []) as List;
 
+          final cards = <List<String>>[
+            ['Inbound calls', '${stats['total'] ?? 0}', '${stats['today'] ?? 0} aaj'],
+            ['Answer rate', '${stats['answer_rate'] ?? 0}%', '${stats['answered'] ?? 0} answered'],
+            ['Missed', '${stats['missed'] ?? 0}', 'callback chahiye'],
+            ['Outbound', '${plan['open'] ?? 0}', 'plan pending'],
+            ['KB entries', '${kb['total'] ?? 0}', 'knowledge base'],
+            ['Callers', '${stats['callers'] ?? 0}', 'unique numbers'],
+          ];
+
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             children: [
-              Wrap(spacing: 12, runSpacing: 12, children: [
-                _Kpi('Inbound calls', '${stats['total'] ?? 0}', '${stats['today'] ?? 0} aaj'),
-                _Kpi('Answer rate', '${stats['answer_rate'] ?? 0}%',
-                    '${stats['answered'] ?? 0} answered'),
-                _Kpi('Missed', '${stats['missed'] ?? 0}', 'callback chahiye', color: _red),
-                _Kpi('Outbound pending', '${plan['open'] ?? 0}', '${plan['total'] ?? 0} total'),
-              ]),
-              const SizedBox(height: 20),
-              const Text('Query topics', style: TextStyle(fontWeight: FontWeight.w700)),
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: 1.55,
+                children: cards
+                    .map((c) => _KpiCard(label: c[0], value: c[1], sub: c[2],
+                        accent: c[0] == 'Missed' ? _red : _navy))
+                    .toList(),
+              ),
+              const SizedBox(height: 18),
+              const Text('Query topics', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
               const SizedBox(height: 8),
-              ...topics.map((row) {
-                final r = row as Map<String, dynamic>;
-                final pct = (r['pct'] ?? 0) as num;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(children: [
-                        Expanded(child: Text('${r['query_label'] ?? r['query_type']}')),
-                        Text('${r['n']}'),
-                      ]),
-                      const SizedBox(height: 4),
-                      LinearProgressIndicator(
-                        value: pct / 100,
-                        minHeight: 6,
-                        backgroundColor: Colors.black12,
-                        valueColor: const AlwaysStoppedAnimation(_amber),
+              if (topics.isEmpty)
+                const Text('Abhi call data nahi hai', style: TextStyle(color: Colors.black54))
+              else
+                ...topics.map((row) {
+                  final r = row as Map<String, dynamic>;
+                  final pct = (r['pct'] ?? 0) as num;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 9),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          Expanded(child: Text('${r['query_label'] ?? r['query_type']}', style: const TextStyle(fontSize: 13))),
+                          Text('${r['n']}', style: const TextStyle(fontSize: 13)),
+                        ]),
+                        const SizedBox(height: 4),
+                        LinearProgressIndicator(
+                          value: pct / 100,
+                          minHeight: 6,
+                          backgroundColor: Colors.black12,
+                          valueColor: const AlwaysStoppedAnimation(_amber),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              const SizedBox(height: 18),
+              const Text('RGT Group brands', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 104,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: brands.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 10),
+                  itemBuilder: (context, index) {
+                    final brand = brands[index];
+                    return Container(
+                      width: 96,
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.black12),
                       ),
-                    ],
-                  ),
-                );
-              }),
-              const SizedBox(height: 16),
-              Text('Knowledge base: ${kb['total'] ?? 0} entries',
-                  style: const TextStyle(color: Colors.black54)),
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.asset(brand[0], fit: BoxFit.contain,
+                                  errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported, size: 20)),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(brand[1],
+                              maxLines: 2,
+                              textAlign: TextAlign.center,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 8.5, height: 1.15)),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'RGT Call Manager — RGT Gola Gaddi aur RGT The Smart Choice ki enquiry handle karta hai, '
+                'aur RGT Group ke baaki sabhi brands ko bhi serve karta hai.',
+                style: TextStyle(fontSize: 11.5, color: Colors.black54, height: 1.4),
+              ),
+              const SizedBox(height: 20),
             ],
           );
         },
@@ -147,31 +220,29 @@ class _DashboardTabState extends State<DashboardTab> {
   }
 }
 
-class _Kpi extends StatelessWidget {
-  const _Kpi(this.label, this.value, this.sub, {this.color});
+class _KpiCard extends StatelessWidget {
+  const _KpiCard({required this.label, required this.value, required this.sub, required this.accent});
   final String label;
   final String value;
   final String sub;
-  final Color? color;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) => Container(
-        width: 160,
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(color: Colors.black12),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(label.toUpperCase(),
-                style: const TextStyle(fontSize: 10.5, color: Colors.black54)),
-            const SizedBox(height: 4),
-            Text(value,
-                style: TextStyle(
-                    fontSize: 22, fontWeight: FontWeight.w700, color: color)),
+                style: const TextStyle(fontSize: 10, color: Colors.black54, letterSpacing: 0.4)),
+            const SizedBox(height: 6),
+            Text(value, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: accent)),
             Text(sub, style: const TextStyle(fontSize: 11, color: Colors.black54)),
           ],
         ),
@@ -196,37 +267,34 @@ class _CallsTabState extends State<CallsTab> {
     _future = widget.api.calls();
   }
 
+  void _reload() => setState(() => _future = widget.api.calls());
+
   @override
   Widget build(BuildContext context) {
     return RefreshIndicator(
-      onRefresh: () async => setState(() => _future = widget.api.calls()),
+      onRefresh: () async => _reload(),
       child: FutureBuilder<List<Map<String, dynamic>>>(
         future: _future,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const _Loader();
-          }
-          if (snapshot.hasError) {
-            return _ErrorBox('${snapshot.error}',
-                () => setState(() => _future = widget.api.calls()));
-          }
+          if (snapshot.connectionState == ConnectionState.waiting) return const _Loader();
+          if (snapshot.hasError) return _ErrorBox('${snapshot.error}', _reload);
           final rows = snapshot.data ?? [];
-          if (rows.isEmpty) {
-            return const Center(child: Text('Koi call nahi mili'));
-          }
+          if (rows.isEmpty) return const Center(child: Text('Koi call nahi mili'));
+
           return ListView.separated(
             itemCount: rows.length,
             separatorBuilder: (_, __) => const Divider(height: 1),
             itemBuilder: (context, index) {
               final call = rows[index];
               return ListTile(
+                tileColor: Colors.white,
                 leading: Icon(
                   call['direction'] == 'outbound' ? Icons.call_made : Icons.call_received,
                   color: _statusColor('${call['status']}'),
                 ),
                 title: Text('${call['from']}'),
-                subtitle: Text(
-                    '${call['started_ist']} · ${call['query_label']} · ${call['duration']}s'),
+                subtitle: Text('${call['started_ist']} · ${call['query_label']} · ${call['duration']}s',
+                    style: const TextStyle(fontSize: 12)),
                 trailing: _pill('${call['status']}', _statusColor('${call['status']}')),
                 onTap: () => showModalBottomSheet(
                   context: context,
@@ -238,8 +306,7 @@ class _CallsTabState extends State<CallsTab> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('${call['from']}',
-                            style: const TextStyle(
-                                fontSize: 18, fontWeight: FontWeight.w700)),
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                         const SizedBox(height: 8),
                         Text('Topic: ${call['query_label']}'),
                         Text('Status: ${call['status']}'),
@@ -251,113 +318,11 @@ class _CallsTabState extends State<CallsTab> {
                         if (call['recording_url'] != null) ...[
                           const SizedBox(height: 12),
                           SelectableText('Recording: ${call['recording_url']}',
-                              style: const TextStyle(fontSize: 12)),
+                              style: const TextStyle(fontSize: 11.5)),
                         ],
                       ],
                     ),
                   ),
-                ),
-              );
-            },
-          );
-        },
-      ),
-    );
-  }
-}
-
-// ----------------------------------------------------------------------- plan
-class PlanTab extends StatefulWidget {
-  const PlanTab({super.key, required this.api});
-  final Api api;
-
-  @override
-  State<PlanTab> createState() => _PlanTabState();
-}
-
-class _PlanTabState extends State<PlanTab> {
-  late Future<List<Map<String, dynamic>>> _future;
-
-  @override
-  void initState() {
-    super.initState();
-    _future = widget.api.plan();
-  }
-
-  void _reload() => setState(() => _future = widget.api.plan());
-
-  Future<void> _changeStatus(Map<String, dynamic> item, String status) async {
-    try {
-      await widget.api.setPlanStatus(item['id'] as int, status);
-      _reload();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Update fail: $e')));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return RefreshIndicator(
-      onRefresh: () async => _reload(),
-      child: FutureBuilder<List<Map<String, dynamic>>>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const _Loader();
-          }
-          if (snapshot.hasError) {
-            return _ErrorBox('${snapshot.error}', _reload);
-          }
-          final rows = snapshot.data ?? [];
-          if (rows.isEmpty) {
-            return const Center(child: Text('Plan khaali hai'));
-          }
-          return ListView.builder(
-            padding: const EdgeInsets.all(12),
-            itemCount: rows.length,
-            itemBuilder: (context, index) {
-              final item = rows[index];
-              return Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                child: ExpansionTile(
-                  leading: CircleAvatar(
-                    backgroundColor: _amber.withValues(alpha: 0.15),
-                    child: Text('${item['priority']}',
-                        style: const TextStyle(fontSize: 12, color: _amber)),
-                  ),
-                  title: Text('${item['name'] ?? item['phone']}'),
-                  subtitle: Text(
-                      '${item['phone']} · ${item['query_label']} · ${item['status_label']}'),
-                  childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  children: [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text('Jawab: ${item['answer'] ?? '—'}'),
-                    ),
-                    const SizedBox(height: 10),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text('Script:\n${item['script'] ?? ''}',
-                          style: const TextStyle(fontSize: 12.5)),
-                    ),
-                    const SizedBox(height: 10),
-                    Wrap(spacing: 8, children: [
-                      FilledButton.tonal(
-                          onPressed: () => _changeStatus(item, 'called'),
-                          child: const Text('Called')),
-                      FilledButton.tonal(
-                          onPressed: () => _changeStatus(item, 'answered'),
-                          child: const Text('Answered')),
-                      FilledButton.tonal(
-                          onPressed: () => _changeStatus(item, 'converted'),
-                          child: const Text('Converted')),
-                      TextButton(
-                          onPressed: () => _changeStatus(item, 'not_interested'),
-                          child: const Text('Not interested')),
-                    ]),
-                  ],
                 ),
               );
             },
@@ -397,14 +362,11 @@ class _EnquiriesTabState extends State<EnquiriesTab> {
         content: TextField(
           controller: controller,
           maxLines: 4,
-          decoration: const InputDecoration(
-              hintText: 'Admin se confirm karke jawab likhein'),
+          decoration: const InputDecoration(hintText: 'Admin se confirm karke jawab likhein'),
         ),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(
-              onPressed: () => Navigator.pop(context, controller.text.trim()),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, controller.text.trim()),
               child: const Text('Save')),
         ],
       ),
@@ -418,9 +380,72 @@ class _EnquiriesTabState extends State<EnquiriesTab> {
           const SnackBar(content: Text('Jawab save — KB aur outbound call me juda')));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Save fail: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Save fail: $e')));
     }
+  }
+
+  Future<void> _detail(int id) async {
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => FutureBuilder<Map<String, dynamic>>(
+        future: widget.api.enquiryDetail(id),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const SizedBox(height: 200, child: _Loader());
+          }
+          if (snapshot.hasError) {
+            return Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text('${snapshot.error}'),
+            );
+          }
+          final data = snapshot.data ?? {};
+          final enquiry = (data['enquiry'] ?? {}) as Map<String, dynamic>;
+          final customer = (data['customer'] ?? {}) as Map<String, dynamic>;
+          final calls = (data['calls'] ?? []) as List;
+
+          return DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.7,
+            builder: (context, controller) => ListView(
+              controller: controller,
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+              children: [
+                Text('${enquiry['name'] ?? enquiry['phone']}',
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                Text('${enquiry['phone']} · ${enquiry['source']} · ${enquiry['created_ist']}',
+                    style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                const Divider(height: 24),
+                Text('Query: ${enquiry['query'] ?? '—'}'),
+                const SizedBox(height: 8),
+                Text('Topic: ${enquiry['query_label']}'),
+                Text('Status: ${enquiry['status']}'),
+                const SizedBox(height: 8),
+                Text('Jawab: ${enquiry['answer'] ?? '—'}'),
+                if ('${enquiry['answer_source'] ?? ''}'.isNotEmpty)
+                  Text('Source: ${enquiry['answer_source']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                const Divider(height: 24),
+                Text('Customer: ${customer['name'] ?? '—'} · calls ${customer['call_count'] ?? 0} · balance ₹${customer['outstanding'] ?? 0}'),
+                const Divider(height: 24),
+                const Text('Purani calls', style: TextStyle(fontWeight: FontWeight.w700)),
+                ...calls.map((c) {
+                  final row = c as Map<String, dynamic>;
+                  return ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('${row['started_at']} · ${row['query_type']}'),
+                    subtitle: Text('${row['status']} · ${row['duration']}s'),
+                  );
+                }),
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -430,16 +455,11 @@ class _EnquiriesTabState extends State<EnquiriesTab> {
       child: FutureBuilder<List<Map<String, dynamic>>>(
         future: _future,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const _Loader();
-          }
-          if (snapshot.hasError) {
-            return _ErrorBox('${snapshot.error}', _reload);
-          }
+          if (snapshot.connectionState == ConnectionState.waiting) return const _Loader();
+          if (snapshot.hasError) return _ErrorBox('${snapshot.error}', _reload);
           final rows = snapshot.data ?? [];
-          if (rows.isEmpty) {
-            return const Center(child: Text('Koi enquiry nahi'));
-          }
+          if (rows.isEmpty) return const Center(child: Text('Koi enquiry nahi'));
+
           return ListView.builder(
             padding: const EdgeInsets.all(12),
             itemCount: rows.length,
@@ -452,18 +472,774 @@ class _EnquiriesTabState extends State<EnquiriesTab> {
                   leading: Icon(open ? Icons.mark_email_unread : Icons.check_circle,
                       color: open ? _amber : _green),
                   title: Text('${item['name'] ?? item['phone']}'),
-                  subtitle: Text(
-                      '${item['query'] ?? ''}\n${item['query_label']} · ${item['created_ist']}'),
+                  subtitle: Text('${item['query'] ?? ''}\n${item['query_label']} · ${item['created_ist']}',
+                      maxLines: 3, style: const TextStyle(fontSize: 12)),
                   isThreeLine: true,
                   trailing: open
                       ? FilledButton(onPressed: () => _answer(item), child: const Text('Jawab'))
                       : _pill('answered', _green),
-                  onTap: open ? () => _answer(item) : null,
+                  onTap: () => _detail(item['id'] as int),
                 ),
               );
             },
           );
         },
+      ),
+    );
+  }
+}
+
+// ----------------------------------------------------------------------- plan
+class PlanTab extends StatefulWidget {
+  const PlanTab({super.key, required this.api});
+  final Api api;
+
+  @override
+  State<PlanTab> createState() => _PlanTabState();
+}
+
+class _PlanTabState extends State<PlanTab> {
+  late Future<List<Map<String, dynamic>>> _future;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.api.plan();
+  }
+
+  void _reload() => setState(() => _future = widget.api.plan());
+
+  Future<void> _generate() async {
+    setState(() => _busy = true);
+    try {
+      final result = await widget.api.generatePlan();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Plan ready: ${result['created'] ?? 0} items bane')));
+      _reload();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Fail: $e')));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _changeStatus(int id, String status) async {
+    try {
+      await widget.api.setPlanStatus(id, status);
+      _reload();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Update fail: $e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: _busy ? null : _generate,
+                  icon: const Icon(Icons.auto_awesome, size: 18),
+                  label: Text(_busy ? 'Bana rahe hain…' : 'Plan generate karein'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(onPressed: _reload, icon: const Icon(Icons.refresh)),
+            ],
+          ),
+        ),
+        Expanded(
+          child: FutureBuilder<List<Map<String, dynamic>>>(
+            future: _future,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) return const _Loader();
+              if (snapshot.hasError) return _ErrorBox('${snapshot.error}', _reload);
+              final rows = snapshot.data ?? [];
+              if (rows.isEmpty) {
+                return const Center(child: Text('Plan khaali hai — upar se generate karein'));
+              }
+              return ListView.builder(
+                padding: const EdgeInsets.all(12),
+                itemCount: rows.length,
+                itemBuilder: (context, index) {
+                  final item = rows[index];
+                  final id = item['id'] as int;
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    child: ExpansionTile(
+                      leading: CircleAvatar(
+                        backgroundColor: _amber.withAlpha(30),
+                        child: Text('${item['priority']}',
+                            style: const TextStyle(fontSize: 11, color: _amber)),
+                      ),
+                      title: Text('${item['name'] ?? item['phone']}'),
+                      subtitle: Text('${item['phone']} · ${item['query_label']} · ${item['status_label']}',
+                          style: const TextStyle(fontSize: 11.5)),
+                      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                      children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text('Jawab: ${item['answer'] ?? '—'}',
+                              style: const TextStyle(fontSize: 12.5)),
+                        ),
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text('Script:\n${item['script'] ?? ''}',
+                              style: const TextStyle(fontSize: 11.5, height: 1.35)),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(spacing: 6, runSpacing: 6, children: [
+                          ActionChip(label: const Text('Called'), onPressed: () => _changeStatus(id, 'called')),
+                          ActionChip(label: const Text('Answered'), onPressed: () => _changeStatus(id, 'answered')),
+                          ActionChip(label: const Text('Converted'), onPressed: () => _changeStatus(id, 'converted')),
+                          ActionChip(label: const Text('Not interested'), onPressed: () => _changeStatus(id, 'not_interested')),
+                        ]),
+                      ],
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ----------------------------------------------------------------------- more
+class MoreTab extends StatelessWidget {
+  const MoreTab({super.key, required this.api, required this.role, required this.username});
+  final Api api;
+  final String role;
+  final String username;
+
+  @override
+  Widget build(BuildContext context) {
+    final isAdmin = role == 'admin';
+    return ListView(
+      padding: const EdgeInsets.all(14),
+      children: [
+        Card(
+          child: ListTile(
+            leading: const CircleAvatar(backgroundColor: _navy, child: Icon(Icons.person, color: Colors.white)),
+            title: Text(username.isEmpty ? '—' : username),
+            subtitle: Text(isAdmin ? 'Admin' : 'Executive'),
+          ),
+        ),
+        const SizedBox(height: 8),
+        _tile(context, Icons.menu_book, 'Knowledge Base', 'Jawab add / update / upload karein',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => KbPage(api: api)))),
+        _tile(context, Icons.mic, 'Call audio upload', 'Recording se transcript + suggestion',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => AudioPage(api: api)))),
+        _tile(context, Icons.people, 'Team (admin + executive)', isAdmin ? 'User add / password badlein' : 'Sirf admin',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => UsersPage(api: api, isAdmin: isAdmin)))),
+        _tile(context, Icons.checklist, 'Kaam karne ka tarika', 'Instructions',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => InfoPage(api: api, showInstructions: true)))),
+        _tile(context, Icons.info_outline, 'App ke baare me', 'RGT Group',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => InfoPage(api: api, showInstructions: false)))),
+        if (isAdmin)
+          _tile(context, Icons.delete_forever, 'Data reset (demo hataayein)', 'Sirf admin — pakka karne par',
+              () => Navigator.push(context, MaterialPageRoute(builder: (_) => ResetPage(api: api))),
+              danger: true),
+      ],
+    );
+  }
+
+  Widget _tile(BuildContext context, IconData icon, String title, String sub,
+      VoidCallback onTap, {bool danger = false}) {
+    return Card(
+      child: ListTile(
+        leading: Icon(icon, color: danger ? _red : _navy),
+        title: Text(title, style: TextStyle(color: danger ? _red : null)),
+        subtitle: Text(sub, style: const TextStyle(fontSize: 11.5)),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ KB page
+class KbPage extends StatefulWidget {
+  const KbPage({super.key, required this.api});
+  final Api api;
+
+  @override
+  State<KbPage> createState() => _KbPageState();
+}
+
+class _KbPageState extends State<KbPage> {
+  late Future<List<Map<String, dynamic>>> _future;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.api.kbEntries();
+  }
+
+  void _reload() => setState(() => _future = widget.api.kbEntries());
+
+  Future<void> _add() async {
+    final q = TextEditingController();
+    final a = TextEditingController();
+    final t = TextEditingController();
+    String category = 'general';
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: const Text('Naya KB entry'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(controller: q, decoration: const InputDecoration(labelText: 'Question')),
+                TextField(controller: a, maxLines: 3, decoration: const InputDecoration(labelText: 'Answer')),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  initialValue: category,
+                  decoration: const InputDecoration(labelText: 'Category'),
+                  items: const [
+                    'general', 'price', 'availability', 'location',
+                    'documents', 'payment', 'booking', 'complaint',
+                  ].map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+                  onChanged: (v) => setLocal(() => category = v ?? 'general'),
+                ),
+                TextField(controller: t, decoration: const InputDecoration(labelText: 'Tags')),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Save')),
+          ],
+        ),
+      ),
+    );
+    if (saved != true) return;
+    try {
+      await widget.api.addKb(q.text.trim(), a.text.trim(), category, t.text.trim());
+      _reload();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Fail: $e')));
+    }
+  }
+
+  Future<void> _upload() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['csv', 'xlsx'],
+    );
+    final path = result?.files.single.path;
+    if (path == null) return;
+    setState(() => _busy = true);
+    try {
+      final res = await widget.api.uploadKb(path, 'admin_app');
+      final report = res['report'] ?? {};
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Import: ${report['kb_added'] ?? 0} entries, ${report['rows'] ?? 0} rows')));
+      _reload();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Upload fail: $e')));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Knowledge Base'),
+        actions: [
+          IconButton(onPressed: _busy ? null : _upload, icon: const Icon(Icons.upload_file), tooltip: 'CSV/XLSX upload'),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton(onPressed: _add, child: const Icon(Icons.add)),
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) return const _Loader();
+          if (snapshot.hasError) return _ErrorBox('${snapshot.error}', _reload);
+          final rows = snapshot.data ?? [];
+          if (rows.isEmpty) return const Center(child: Text('KB khaali hai — + se add karein'));
+
+          return ListView.separated(
+            itemCount: rows.length,
+            separatorBuilder: (_, __) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final entry = rows[index];
+              return ListTile(
+                title: Text('${entry['question'] ?? ''}', style: const TextStyle(fontSize: 13.5)),
+                subtitle: Text('${entry['answer'] ?? ''}',
+                    maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11.5)),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _pill('${entry['category'] ?? ''}', _teal),
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline, size: 20, color: _red),
+                      onPressed: () async {
+                        final ok = await showDialog<bool>(
+                          context: context,
+                          builder: (_) => AlertDialog(
+                            title: const Text('Delete karein?'),
+                            content: Text('${entry['question'] ?? ''}'),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Nahi')),
+                              FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+                            ],
+                          ),
+                        );
+                        if (ok != true) return;
+                        try {
+                          await widget.api.deleteKb(entry['id'] as int);
+                          _reload();
+                        } catch (e) {
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Fail: $e')));
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- users page
+class UsersPage extends StatefulWidget {
+  const UsersPage({super.key, required this.api, required this.isAdmin});
+  final Api api;
+  final bool isAdmin;
+
+  @override
+  State<UsersPage> createState() => _UsersPageState();
+}
+
+class _UsersPageState extends State<UsersPage> {
+  late Future<List<Map<String, dynamic>>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.api.users();
+  }
+
+  void _reload() => setState(() => _future = widget.api.users());
+
+  Future<void> _create() async {
+    final u = TextEditingController();
+    final p = TextEditingController();
+    String role = 'executive';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: const Text('Naya user'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: u, decoration: const InputDecoration(labelText: 'Username')),
+              TextField(controller: p, decoration: const InputDecoration(labelText: 'Password (6+)')),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                initialValue: role,
+                decoration: const InputDecoration(labelText: 'Role'),
+                items: const ['executive', 'admin']
+                    .map((r) => DropdownMenuItem(value: r, child: Text(r)))
+                    .toList(),
+                onChanged: (v) => setLocal(() => role = v ?? 'executive'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Add')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await widget.api.createUser(u.text.trim(), p.text, role);
+      _reload();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Fail: $e')));
+    }
+  }
+
+  Future<void> _edit(Map<String, dynamic> user) async {
+    final p = TextEditingController();
+    String role = '${user['role'] ?? 'executive'}';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: Text('${user['username']}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: p, decoration: const InputDecoration(labelText: 'Naya password (khaali = na badlein)')),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                initialValue: role,
+                decoration: const InputDecoration(labelText: 'Role'),
+                items: const ['executive', 'admin']
+                    .map((r) => DropdownMenuItem(value: r, child: Text(r)))
+                    .toList(),
+                onChanged: (v) => setLocal(() => role = v ?? 'executive'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Save')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await widget.api.updateUser(user['id'] as int, password: p.text, role: role);
+      _reload();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Fail: $e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Team')),
+      floatingActionButton: widget.isAdmin
+          ? FloatingActionButton(onPressed: _create, child: const Icon(Icons.person_add))
+          : null,
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) return const _Loader();
+          if (snapshot.hasError) return _ErrorBox('${snapshot.error}', _reload);
+          final rows = snapshot.data ?? [];
+          return ListView.separated(
+            itemCount: rows.length,
+            separatorBuilder: (_, __) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final user = rows[index];
+              final builtin = user['builtin'] == true;
+              return ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: '${user['role']}' == 'admin' ? _navy : _teal,
+                  child: Icon('${user['role']}' == 'admin' ? Icons.shield : Icons.person,
+                      size: 18, color: Colors.white),
+                ),
+                title: Text('${user['username']}'),
+                subtitle: Text('${user['role']}'),
+                trailing: builtin || !widget.isAdmin
+                    ? null
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(icon: const Icon(Icons.edit, size: 20), onPressed: () => _edit(user)),
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline, size: 20, color: _red),
+                            onPressed: () async {
+                              try {
+                                await widget.api.deleteUser(user['id'] as int);
+                                _reload();
+                              } catch (e) {
+                                if (!mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Fail: $e')));
+                              }
+                            },
+                          ),
+                        ],
+                      ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+// ----------------------------------------------------------------- info page
+class InfoPage extends StatefulWidget {
+  const InfoPage({super.key, required this.api, required this.showInstructions});
+  final Api api;
+  final bool showInstructions;
+
+  @override
+  State<InfoPage> createState() => _InfoPageState();
+}
+
+class _InfoPageState extends State<InfoPage> {
+  late Future<Map<String, dynamic>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.api.info();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.showInstructions ? 'Kaam karne ka tarika' : 'App ke baare me')),
+      body: FutureBuilder<Map<String, dynamic>>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) return const _Loader();
+          if (snapshot.hasError) {
+            return _ErrorBox('${snapshot.error}',
+                () => setState(() => _future = widget.api.info()));
+          }
+          final data = snapshot.data ?? {};
+          if (widget.showInstructions) {
+            final items = (data['instructions'] ?? []) as List;
+            return ListView.separated(
+              padding: const EdgeInsets.all(14),
+              itemCount: items.length,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (context, index) => ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: _amber.withAlpha(30),
+                  child: Text('${index + 1}', style: const TextStyle(fontSize: 12, color: _amber)),
+                ),
+                title: Text('${items[index]}', style: const TextStyle(fontSize: 13, height: 1.4)),
+              ),
+            );
+          }
+          final about = (data['about'] ?? {}) as Map<String, dynamic>;
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Center(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Image.asset('assets/app_logo.png', width: 100, height: 100),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text('${about['app'] ?? 'RGT Call Manager'}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text('${about['subtitle'] ?? ''}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12, color: Colors.black54)),
+              const Divider(height: 30),
+              Text('${about['handles'] ?? ''}', style: const TextStyle(fontSize: 13, height: 1.5)),
+              const SizedBox(height: 12),
+              Text('Enquiry number: ${about['enquiry_number'] ?? ''}'),
+              Text('Voice agent: ${about['voice_agent'] ?? ''}'),
+              const SizedBox(height: 18),
+              const Text('Brands served', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: brands
+                    .map((b) => Chip(
+                          avatar: ClipOval(child: Image.asset(b[0], width: 20, height: 20,
+                              errorBuilder: (_, __, ___) => const Icon(Icons.business, size: 16))),
+                          label: Text(b[1], style: const TextStyle(fontSize: 10.5)),
+                        ))
+                    .toList(),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- audio page
+class AudioPage extends StatefulWidget {
+  const AudioPage({super.key, required this.api});
+  final Api api;
+
+  @override
+  State<AudioPage> createState() => _AudioPageState();
+}
+
+class _AudioPageState extends State<AudioPage> {
+  final _phone = TextEditingController();
+  String? _path;
+  String? _name;
+  bool _busy = false;
+  Map<String, dynamic>? _result;
+
+  Future<void> _pick() async {
+    final res = await FilePicker.platform.pickFiles(type: FileType.audio);
+    final file = res?.files.single;
+    if (file?.path == null) return;
+    setState(() {
+      _path = file!.path;
+      _name = file.name;
+    });
+  }
+
+  Future<void> _upload() async {
+    if (_path == null) return;
+    setState(() => _busy = true);
+    try {
+      final res = await widget.api.uploadAudio(_path!, _phone.text.trim());
+      if (!mounted) return;
+      setState(() => _result = res);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Upload fail: $e')));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Call audio upload')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text(
+            'Caller ki call ki recording upload karein — app transcript nikaal kar topic pehchanega, '
+            'KB se jawab dhoondhega, aur jawab na mile to open query bana dega. Isse app apne aap behtar hota hai.',
+            style: TextStyle(fontSize: 12.5, height: 1.5, color: Colors.black54),
+          ),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: _pick,
+            icon: const Icon(Icons.audio_file),
+            label: Text(_name ?? 'Audio file chunein (mp3/wav/m4a)'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _phone,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(labelText: 'Caller ka number (optional)'),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: _busy || _path == null ? null : _upload,
+            child: Text(_busy ? 'Upload ho raha hai…' : 'Upload karein'),
+          ),
+          if (_result != null) ...[
+            const Divider(height: 30),
+            Text('Status: ${_result!['note']?.toString().isNotEmpty == true ? _result!['note'] : 'OK'}'),
+            if ('${_result!['query_label'] ?? ''}'.isNotEmpty)
+              Text('Topic: ${_result!['query_label']}'),
+            if ('${_result!['matched_answer'] ?? ''}'.isNotEmpty)
+              Text('KB jawab: ${_result!['matched_answer']}'),
+            if ('${_result!['suggestion'] ?? ''}'.isNotEmpty)
+              Text('Suggestion: ${_result!['suggestion']}'),
+            if ('${_result!['transcript'] ?? ''}'.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              const Text('Transcript', style: TextStyle(fontWeight: FontWeight.w700)),
+              Text('${_result!['transcript']}', style: const TextStyle(fontSize: 12, height: 1.4)),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- reset page
+class ResetPage extends StatelessWidget {
+  const ResetPage({super.key, required this.api});
+  final Api api;
+
+  Future<void> _reset(BuildContext context) async {
+    final controller = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Poora data reset?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Server se saara call, enquiry, plan aur customer data delete ho jayega. '
+              'Knowledge base aur users bache rahenge. Yeh wapas nahi aayega.',
+              style: TextStyle(fontSize: 12.5, height: 1.4),
+            ),
+            const SizedBox(height: 12),
+            TextField(controller: controller, decoration: const InputDecoration(labelText: 'RESET likhein')),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim().toUpperCase() == 'RESET'),
+            child: const Text('Reset'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      final res = await api.resetData();
+      if (!context.mounted) return;
+      final deleted = (res['deleted'] ?? {}) as Map<String, dynamic>;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Reset ho gaya — ${deleted['calls'] ?? 0} calls, '
+              '${deleted['enquiries'] ?? 0} enquiries hataye')));
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Reset fail: $e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Data reset')),
+      body: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Icon(Icons.warning_amber_rounded, size: 56, color: _red),
+            const SizedBox(height: 14),
+            const Text('Sirf admin ke liye', textAlign: TextAlign.center,
+                style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 10),
+            const Text(
+              'Yeh demo/transactional data server se delete karta hai taaki app live ho sake. '
+              'Knowledge base, users aur settings safe rahenge.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12.5, height: 1.5, color: Colors.black54),
+            ),
+            const SizedBox(height: 24),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: _red),
+              onPressed: () => _reset(context),
+              child: const Text('Data reset karein'),
+            ),
+          ],
+        ),
       ),
     );
   }

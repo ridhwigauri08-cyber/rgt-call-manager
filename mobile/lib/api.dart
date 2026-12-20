@@ -10,9 +10,7 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-/// Call manager backend ka chhota client.
-///
-/// Login session cookie par chalta hai (wahi jo dashboard use karta hai).
+/// RGT Call Manager backend ka client — session cookie par chalta hai.
 class Api {
   Api({required this.baseUrl});
 
@@ -22,12 +20,9 @@ class Api {
   static const _kBase = 'rgt_base_url';
   static const _kCookie = 'rgt_cookie';
 
-  // ---------------------------------------------------------------- session
-  Future<void> loadSaved() async {
-    final prefs = await SharedPreferences.getInstance();
-    _cookie = prefs.getString(_kCookie);
-  }
+  bool get isLoggedIn => _cookie != null;
 
+  // ------------------------------------------------------------- session
   static Future<String?> savedBaseUrl() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(_kBase);
@@ -37,8 +32,6 @@ class Api {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kBase, baseUrl);
   }
-
-  bool get isLoggedIn => _cookie != null;
 
   Future<bool> login(String username, String password) async {
     // Server 303 + Set-Cookie deta hai. Redirect follow karne par http package
@@ -71,21 +64,33 @@ class Api {
     await prefs.remove(_kCookie);
   }
 
-  // ---------------------------------------------------------------- helpers
+  // ------------------------------------------------------------- helpers
   Map<String, String> _headers({bool json = false}) => {
         if (json) 'Content-Type': 'application/json',
         if (_cookie != null) 'Cookie': _cookie!,
       };
 
-  Future<Map<String, dynamic>> _get(String path) async {
-    final res = await http.get(Uri.parse('$baseUrl$path'), headers: _headers());
+  Map<String, dynamic> _decode(http.Response res) {
     if (res.statusCode == 401 || res.statusCode == 307) {
       throw ApiException('Login expire ho gaya — dobara login karein');
     }
     if (res.statusCode >= 400) {
-      throw ApiException('Server error (${res.statusCode})');
+      String detail = 'Server error (${res.statusCode})';
+      try {
+        final body = jsonDecode(utf8.decode(res.bodyBytes));
+        if (body is Map && body['detail'] != null) detail = '${body['detail']}';
+      } catch (_) {}
+      throw ApiException(detail);
     }
-    return jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    final text = utf8.decode(res.bodyBytes);
+    if (text.isEmpty) return {};
+    final decoded = jsonDecode(text);
+    return decoded is Map<String, dynamic> ? decoded : {'data': decoded};
+  }
+
+  Future<Map<String, dynamic>> _get(String path) async {
+    final res = await http.get(Uri.parse('$baseUrl$path'), headers: _headers());
+    return _decode(res);
   }
 
   Future<Map<String, dynamic>> _postForm(
@@ -95,17 +100,41 @@ class Api {
       headers: {..._headers(), 'Content-Type': 'application/x-www-form-urlencoded'},
       body: body,
     );
-    if (res.statusCode == 401 || res.statusCode == 307) {
-      throw ApiException('Login expire ho gaya — dobara login karein');
-    }
-    if (res.statusCode >= 400) {
-      throw ApiException('Server error (${res.statusCode})');
-    }
-    return jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+    return _decode(res);
   }
 
-  // ---------------------------------------------------------------- data
+  Future<Map<String, dynamic>> _patchForm(
+      String path, Map<String, String> body) async {
+    final res = await http.patch(
+      Uri.parse('$baseUrl$path'),
+      headers: {..._headers(), 'Content-Type': 'application/x-www-form-urlencoded'},
+      body: body,
+    );
+    return _decode(res);
+  }
+
+  Future<Map<String, dynamic>> _delete(String path) async {
+    final res = await http.delete(Uri.parse('$baseUrl$path'), headers: _headers());
+    return _decode(res);
+  }
+
+  Future<Map<String, dynamic>> _postFile(
+      String path, String filePath, Map<String, String> fields) async {
+    final request = http.MultipartRequest('POST', Uri.parse('$baseUrl$path'));
+    if (_cookie != null) request.headers['Cookie'] = _cookie!;
+    request.fields.addAll(fields);
+    request.files.add(await http.MultipartFile.fromPath('file', filePath));
+    final streamed = await request.send();
+    final res = await http.Response.fromStream(streamed);
+    return _decode(res);
+  }
+
+  // ------------------------------------------------------------- data
   Future<Map<String, dynamic>> stats() => _get('/api/stats');
+
+  Future<Map<String, dynamic>> me() => _get('/api/me');
+
+  Future<Map<String, dynamic>> info() => _get('/api/info');
 
   Future<List<Map<String, dynamic>>> calls({int days = 30, String status = ''}) async {
     final query = '/api/calls?days=$days${status.isEmpty ? '' : '&status=$status'}';
@@ -114,8 +143,7 @@ class Api {
   }
 
   Future<List<Map<String, dynamic>>> plan({String status = ''}) async {
-    final query = '/api/plan${status.isEmpty ? '' : '?status=$status'}';
-    final data = await _get(query);
+    final data = await _get('/api/plan${status.isEmpty ? '' : '?status=$status'}');
     return (data['items'] as List).cast<Map<String, dynamic>>();
   }
 
@@ -123,13 +151,76 @@ class Api {
     await _postForm('/api/plan/$id/status', {'status': status});
   }
 
+  Future<Map<String, dynamic>> generatePlan() => _postForm('/api/plan/generate', {});
+
   Future<List<Map<String, dynamic>>> enquiries({String status = ''}) async {
-    final query = '/api/enquiries${status.isEmpty ? '' : '?status=$status'}';
-    final data = await _get(query);
+    final data = await _get('/api/enquiries${status.isEmpty ? '' : '?status=$status'}');
     return (data['enquiries'] as List).cast<Map<String, dynamic>>();
   }
 
+  Future<Map<String, dynamic>> enquiryDetail(int id) => _get('/api/enquiries/$id');
+
   Future<void> answerEnquiry(int id, String answer) async {
     await _postForm('/api/enquiries/$id/answer', {'answer': answer});
+  }
+
+  // ------------------------------------------------------------- users
+  Future<List<Map<String, dynamic>>> users() async {
+    final data = await _get('/api/users');
+    return (data['users'] as List).cast<Map<String, dynamic>>();
+  }
+
+  Future<void> createUser(String username, String password, String role) async {
+    await _postForm('/api/users',
+        {'username': username, 'password': password, 'role': role});
+  }
+
+  Future<void> updateUser(int id, {String? username, String? password, String? role}) async {
+    await _patchForm('/api/users/$id', {
+      if (username != null && username.isNotEmpty) 'username': username,
+      if (password != null && password.isNotEmpty) 'password': password,
+      if (role != null && role.isNotEmpty) 'role': role,
+    });
+  }
+
+  Future<void> deleteUser(int id) async {
+    await _delete('/api/users/$id');
+  }
+
+  // ------------------------------------------------------------- knowledge base
+  Future<List<Map<String, dynamic>>> kbEntries({String search = ''}) async {
+    final data = await _get('/api/kb${search.isEmpty ? '' : '?q=$search'}');
+    return (data['entries'] as List).cast<Map<String, dynamic>>();
+  }
+
+  Future<void> addKb(String question, String answer, String category, String tags) async {
+    await _postForm('/api/kb', {
+      'question': question,
+      'answer': answer,
+      'category': category,
+      'tags': tags,
+    });
+  }
+
+  Future<void> updateKb(int id, String question, String answer, String category) async {
+    await _patchForm('/api/kb/$id',
+        {'question': question, 'answer': answer, 'category': category});
+  }
+
+  Future<void> deleteKb(int id) async {
+    await _delete('/api/kb/$id');
+  }
+
+  Future<Map<String, dynamic>> uploadKb(String filePath, String source) async {
+    return _postFile('/api/kb/upload', filePath, {'source': source});
+  }
+
+  // ------------------------------------------------------------- audio + reset
+  Future<Map<String, dynamic>> uploadAudio(String filePath, String phone) async {
+    return _postFile('/api/audio', filePath, {'phone': phone});
+  }
+
+  Future<Map<String, dynamic>> resetData() async {
+    return _postForm('/api/admin/reset', {'confirm': 'RESET'});
   }
 }

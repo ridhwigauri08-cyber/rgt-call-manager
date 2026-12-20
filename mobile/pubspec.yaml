@@ -1,7 +1,7 @@
 name: rgt_call_manager
-description: RGT Gola Gaddi — Shubh ke liye call manager (calls, plan, enquiries)
+description: RGT Call Manager — An Initiative of RGT Group, Telhara, Nalanda, Bihar
 publish_to: none
-version: 1.0.0+1
+version: 3.0.0+3
 
 environment:
   sdk: ">=3.0.0 <4.0.0"
@@ -12,6 +12,7 @@ dependencies:
   http: ^1.2.0
   shared_preferences: ^2.2.2
   intl: ^0.19.0
+  file_picker: ^8.0.6
 
 dev_dependencies:
   flutter_test:
@@ -20,3 +21,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/
+    - assets/brands/
