@@ -96,3 +96,21 @@ services:
     #   name: rgt-data
     #   mountPath: /app/data
     #   sizeGB: 1
+
+  # ---------------- Sarvam voice agent ke liye MCP server ----------------
+  - type: web
+    name: rgt-mcp
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: rgt-mcp
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: MCP_TOKEN
+        sync: false
+      - key: MCP_PATH
+        value: /mcp
