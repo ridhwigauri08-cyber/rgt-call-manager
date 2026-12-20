@@ -12,17 +12,50 @@ on:
         type: choice
         options:
           - render
-          - ghcr-only
+          - image-only
 
 concurrency:
   group: deploy-backend
   cancel-in-progress: false
 
 jobs:
+  # ---------------------------------------------------------------- preflight
+  preflight:
+    name: Deploy config check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # image-only maanga ho to check skip
+    if: github.event_name != 'workflow_dispatch' || github.event.inputs.target != 'image-only'
+
+    env:
+      RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+      HEALTH_URL: ${{ vars.APP_BASE_URL }}
+
+    steps:
+      - name: Secrets/variables check
+        run: |
+          missing=0
+          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
+            echo "::error::RENDER_DEPLOY_HOOK secret set nahi hai — deploy kuch nahi hoga (Settings -> Secrets and variables -> Actions -> Secrets)"
+            missing=1
+          fi
+          if [ -z "$HEALTH_URL" ]; then
+            echo "::error::APP_BASE_URL variable set nahi hai (Settings -> Secrets and variables -> Actions -> Variables)"
+            missing=1
+          fi
+          if [ "$missing" -ne 0 ]; then
+            echo "::error::Deploy config adhoora hai. Setup: DEPLOY.md section 2."
+            exit 1
+          fi
+          echo "Config theek hai: hook set, health URL = $HEALTH_URL"
+
+  # ------------------------------------------------------------------- image
   image:
     name: Build image (GHCR)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    needs: preflight
+    if: always() && (needs.preflight.result == 'success' || needs.preflight.result == 'skipped')
     permissions:
       contents: read
       packages: write
@@ -50,39 +83,45 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  # ------------------------------------------------------------------ render
   render:
     name: Trigger Render deploy
     runs-on: ubuntu-latest
-    needs: image
-    if: github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'render'
+    timeout-minutes: 15
+    needs: [preflight, image]
+    if: >-
+      needs.preflight.result == 'success' &&
+      (github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'render')
 
     env:
       RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+      HEALTH_URL: ${{ vars.APP_BASE_URL }}
 
     steps:
-      - name: Deploy hook
+      - name: Trigger deploy hook
         run: |
-          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
-            echo "::warning::RENDER_DEPLOY_HOOK set nahi hai — sirf image push hui, deploy skip"
-            exit 0
+          # Render ka deploy hook bina auth ke POST hota hai; response me deploy id aati hai
+          code=$(curl -sS -o /tmp/render.json -w '%{http_code}' -X POST "$RENDER_DEPLOY_HOOK")
+          echo "HTTP $code"
+          cat /tmp/render.json || true
+          if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then
+            echo "::error::Render deploy hook fail (HTTP $code) — hook URL galat ya expire ho gaya"
+            exit 1
           fi
-          curl -fsS -X POST "$RENDER_DEPLOY_HOOK"
-          echo "Render deploy trigger ho gaya"
 
-      - name: Wait for health
-        env:
-          HEALTH_URL: ${{ vars.APP_BASE_URL }}
+      - name: Wait for health (max 5 min)
         run: |
-          if [ -z "$HEALTH_URL" ]; then
-            echo "::warning::APP_BASE_URL variable set nahi hai — health check skip"
-            exit 0
-          fi
           for i in $(seq 1 30); do
-            if curl -fsS "$HEALTH_URL/api/health"; then
-              echo "Healthy"
+            if body=$(curl -fsS "$HEALTH_URL/api/health" 2>/dev/null); then
+              echo "Healthy: $body"
+              echo "$body" | grep -q '"status": *"ok"' || {
+                echo "::error::Health endpoint ne ok nahi kaha: $body"
+                exit 1
+              }
               exit 0
             fi
+            echo "try $i/30 — abhi ready nahi"
             sleep 10
           done
-          echo "::error::Health check fail — $HEALTH_URL/api/health"
+          echo "::error::5 minute me $HEALTH_URL/api/health up nahi hua — Render logs dekhein"
           exit 1
