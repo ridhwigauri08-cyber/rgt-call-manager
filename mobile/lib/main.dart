@@ -38,7 +38,10 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _server = TextEditingController(text: 'https://calls.yourdomain.com');
+  // Build ke waqt: flutter build apk --dart-define=API_BASE=https://...
+  static const _defaultBase =
+      String.fromEnvironment('API_BASE', defaultValue: 'https://calls.yourdomain.com');
+  final _server = TextEditingController(text: _defaultBase);
   final _user = TextEditingController(text: 'admin');
   final _pass = TextEditingController();
   bool _busy = false;
