@@ -1,0 +1,10 @@
+{
+  "name": "answer-support-questions",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "pg": "^8.13.0",
+    "@neon/functions": "^0.1.0"
+  }
+}
