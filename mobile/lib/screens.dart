@@ -736,10 +736,24 @@ class _KbPageState extends State<KbPage> {
   }
 
   Future<void> _upload() async {
-    // CSV/XLSX upload dashboard se hota hai (browser me file picker).
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Bulk CSV/XLSX upload dashboard (web) se karein — '
-            'yahan se entry add/delete kar sakte hain')));
+    setState(() => _busy = true);
+    try {
+      final path = await widget.api.pickFile('*/*');
+      if (path == null) {
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
+      final res = await widget.api.uploadKb(path, 'admin_app');
+      final report = (res['report'] ?? {}) as Map<String, dynamic>;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Import: ${report['kb_added'] ?? 0} entries, ${report['rows'] ?? 0} rows')));
+      _reload();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Upload fail: $e')));
+    }
+    if (mounted) setState(() => _busy = false);
   }
 
   @override
@@ -1077,8 +1091,18 @@ class _AudioPageState extends State<AudioPage> {
   Map<String, dynamic>? _result;
 
   Future<void> _pick() async {
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Audio upload dashboard (web) se karein — server par transcript banta hai')));
+    try {
+      final path = await widget.api.pickFile('audio/*');
+      if (path == null) return;
+      if (!mounted) return;
+      setState(() {
+        _path = path;
+        _name = path.split('/').last;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
   }
 
   Future<void> _upload() async {

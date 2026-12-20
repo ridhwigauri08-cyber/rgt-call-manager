@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -12,7 +13,16 @@ class ApiException implements Exception {
 
 /// RGT Call Manager backend ka client — session cookie par chalta hai.
 class Api {
-  Api({required this.baseUrl});
+  /// Server URL app me bake hai — user ko dikhta nahi.
+  static const bakedBase = String.fromEnvironment(
+    'API_BASE',
+    defaultValue: 'https://rgt-call-manager.onrender.com',
+  );
+
+  /// Native (Kotlin) file picker — platform channel.
+  static const _picker = MethodChannel('rgt/file');
+
+  Api({this.baseUrl = bakedBase});
 
   final String baseUrl;
   String? _cookie;
@@ -21,6 +31,35 @@ class Api {
   static const _kCookie = 'rgt_cookie';
 
   bool get isLoggedIn => _cookie != null;
+
+  /// Server zinda hai ya nahi + kitna slow — login screen ka status dot.
+  Future<Map<String, dynamic>> healthProbe() async {
+    final watch = Stopwatch()..start();
+    try {
+      final res = await http
+          .get(Uri.parse('$baseUrl/api/health'))
+          .timeout(const Duration(seconds: 10));
+      watch.stop();
+      return {
+        'ok': res.statusCode == 200,
+        'ms': watch.elapsedMilliseconds,
+      };
+    } catch (e) {
+      watch.stop();
+      return {'ok': false, 'ms': watch.elapsedMilliseconds, 'error': '$e'};
+    }
+  }
+
+  /// Phone se file chunna (CSV/XLSX/audio) — native picker se path milta hai.
+  Future<String?> pickFile(String mime) async {
+    try {
+      return await _picker.invokeMethod<String>('pick', {'mime': mime});
+    } on MissingPluginException {
+      throw ApiException('Is build me file picker nahi hai — dashboard se upload karein');
+    } on PlatformException catch (e) {
+      throw ApiException(e.message ?? 'File pick nahi hui');
+    }
+  }
 
   // ------------------------------------------------------------- session
   static Future<String?> savedBaseUrl() async {

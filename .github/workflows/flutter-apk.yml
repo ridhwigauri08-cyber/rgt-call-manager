@@ -70,6 +70,95 @@ jobs:
             grep -q 'android.permission.INTERNET' "$MANIFEST" && echo "INTERNET permission add ho gayi"
           fi
 
+      - name: Native file picker (platform channel)
+        working-directory: mobile
+        run: |
+          MAIN=$(find android/app/src/main/kotlin -name MainActivity.kt | head -1)
+          if [ -z "$MAIN" ]; then echo "MainActivity nahi mila"; exit 1; fi
+          PKG=$(grep -m1 '^package' "$MAIN")
+          cat > "$MAIN" <<KOTLIN
+          $PKG
+
+          import android.app.Activity
+          import android.content.Intent
+          import android.net.Uri
+          import android.provider.OpenableColumns
+          import io.flutter.embedding.android.FlutterActivity
+          import io.flutter.embedding.engine.FlutterEngine
+          import io.flutter.plugin.common.MethodChannel
+          import java.io.File
+          import java.io.FileOutputStream
+
+          class MainActivity : FlutterActivity() {
+              private val channelName = "rgt/file"
+              private val requestCode = 4321
+              private var pending: MethodChannel.Result? = null
+              private var pendingMime: String = "*/*"
+
+              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+                  super.configureFlutterEngine(flutterEngine)
+                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+                      .setMethodCallHandler { call, result ->
+                          if (call.method == "pick") {
+                              pending = result
+                              pendingMime = call.argument<String>("mime") ?: "*/*"
+                              val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                              intent.addCategory(Intent.CATEGORY_OPENABLE)
+                              intent.type = pendingMime
+                              startActivityForResult(intent, requestCode)
+                          } else {
+                              result.notImplemented()
+                          }
+                      }
+              }
+
+              override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+                  super.onActivityResult(requestCode, resultCode, data)
+                  if (requestCode != this.requestCode) return
+                  val result = pending ?: return
+                  pending = null
+                  val uri: Uri? = data?.data
+                  if (resultCode != Activity.RESULT_OK || uri == null) {
+                      result.success(null)
+                      return
+                  }
+                  try {
+                      val name = queryName(uri) ?: "picked_file"
+                      val out = File(cacheDir, name)
+                      contentResolver.openInputStream(uri)!!.use { input ->
+                          FileOutputStream(out).use { output -> input.copyTo(output) }
+                      }
+                      result.success(out.absolutePath)
+                  } catch (e: Exception) {
+                      result.error("pick_failed", e.message, null)
+                  }
+              }
+
+              private fun queryName(uri: Uri): String? {
+                  contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                      val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                      if (idx >= 0 && cursor.moveToFirst()) return cursor.getString(idx)
+                  }
+                  return null
+              }
+          }
+          KOTLIN
+          grep -c "rgt/file" "$MAIN"
+
+      - name: App launcher icon
+        working-directory: mobile
+        run: |
+          pip install --quiet pillow
+          python3 - <<'PY'
+          from PIL import Image
+          sizes = {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}
+          src = Image.open('assets/app_logo.png').convert('RGBA')
+          for density, size in sizes.items():
+              target = f'android/app/src/main/res/mipmap-{density}/ic_launcher.png'
+              src.resize((size, size), Image.LANCZOS).save(target)
+              print('icon', target)
+          PY
+
       - name: Disable lint in all modules (plugin lint crash)
         working-directory: mobile
         run: |

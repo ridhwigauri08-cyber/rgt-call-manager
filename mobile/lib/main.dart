@@ -8,6 +8,39 @@ void main() => runApp(const RgtApp());
 const kBrandNavy = Color(0xFF0F1D38);
 const kBrandAmber = Color(0xFFD98A1F);
 const kBrandTeal = Color(0xFF12796B);
+const kGreen = Color(0xFF1F8A55);
+const kRed = Color(0xFFC0392B);
+
+/// Logo — asset na mile to RGT monogram dikhta hai (kabhi khaali nahi).
+class RgtLogo extends StatelessWidget {
+  const RgtLogo({super.key, this.size = 96});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.22),
+      child: Image.asset(
+        'assets/app_logo.png',
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => Container(
+          width: size,
+          height: size,
+          color: kBrandNavy,
+          alignment: Alignment.center,
+          child: Text('RGT',
+              style: TextStyle(
+                  color: kBrandAmber,
+                  fontSize: size * 0.3,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1)),
+        ),
+      ),
+    );
+  }
+}
 
 class RgtApp extends StatelessWidget {
   const RgtApp({super.key});
@@ -45,20 +78,34 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  static const _defaultBase =
-      String.fromEnvironment('API_BASE', defaultValue: 'https://rgt-call-manager.onrender.com');
-
-  final _server = TextEditingController(text: _defaultBase);
   final _user = TextEditingController(text: 'admin');
   final _pass = TextEditingController();
   bool _busy = false;
   String? _error;
 
+  // server status: checking | online | slow | offline
+  String _status = 'checking';
+  int _ms = 0;
+
   @override
   void initState() {
     super.initState();
-    Api.savedBaseUrl().then((value) {
-      if (value != null && value.isNotEmpty) _server.text = value;
+    _probe();
+  }
+
+  Future<void> _probe() async {
+    setState(() => _status = 'checking');
+    final result = await Api().healthProbe();
+    if (!mounted) return;
+    setState(() {
+      _ms = (result['ms'] as int?) ?? 0;
+      if (result['ok'] != true) {
+        _status = 'offline';
+      } else if (_ms > 2500) {
+        _status = 'slow';
+      } else {
+        _status = 'online';
+      }
     });
   }
 
@@ -67,13 +114,12 @@ class _LoginScreenState extends State<LoginScreen> {
       _busy = true;
       _error = null;
     });
-    final api = Api(baseUrl: _server.text.trim().replaceAll(RegExp(r'/$'), ''));
+    final api = Api();
     try {
       final ok = await api.login(_user.text.trim(), _pass.text);
       if (!ok) {
         setState(() => _error = 'Username ya password galat hai');
       } else {
-        await api.saveBaseUrl();
         if (!mounted) return;
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => HomeScreen(api: api)),
@@ -86,8 +132,23 @@ class _LoginScreenState extends State<LoginScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+  (Color, String) get _statusView {
+    switch (_status) {
+      case 'online':
+        return (kGreen, 'RGT Group ke server se juda gaya hai');
+      case 'slow':
+        return (kBrandAmber, 'RGT Group ke server se juda gaya hai — thoda slow hai');
+      case 'offline':
+        return (kRed, 'RGT Group ke server se connection nahi hai');
+      default:
+        return (Colors.grey, 'RGT Group ke server se jud raha hai…');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final (statusColor, statusText) = _statusView;
+
     return Scaffold(
       backgroundColor: kBrandNavy,
       body: SafeArea(
@@ -97,10 +158,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: Image.asset('assets/app_logo.png', width: 120, height: 120),
-                ),
+                const RgtLogo(size: 112),
                 const SizedBox(height: 14),
                 const Text('RGT Call Manager',
                     style: TextStyle(color: Colors.white, fontSize: 24,
@@ -111,7 +169,43 @@ class _LoginScreenState extends State<LoginScreen> {
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Color(0xFFB9C6DD), fontSize: 13, height: 1.4),
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 16),
+
+                // server status — URL user ko nahi dikhta
+                InkWell(
+                  onTap: _probe,
+                  borderRadius: BorderRadius.circular(999),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withAlpha(18),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: statusColor.withAlpha(120)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 9,
+                          height: 9,
+                          decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(statusText,
+                              style: const TextStyle(color: Colors.white, fontSize: 11.5)),
+                        ),
+                        if (_status == 'online' || _status == 'slow') ...[
+                          const SizedBox(width: 6),
+                          Text('${_ms}ms',
+                              style: const TextStyle(color: Color(0xFF8FA0BE), fontSize: 10.5)),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+
                 Card(
                   elevation: 6,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -120,15 +214,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        TextField(
-                          controller: _server,
-                          decoration: const InputDecoration(
-                            labelText: 'Server URL',
-                            hintText: 'https://rgt-call-manager.onrender.com',
-                          ),
-                          keyboardType: TextInputType.url,
-                        ),
-                        const SizedBox(height: 12),
                         TextField(
                           controller: _user,
                           decoration: const InputDecoration(labelText: 'Username'),
@@ -142,7 +227,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         if (_error != null) ...[
                           const SizedBox(height: 12),
-                          Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 13)),
+                          Text(_error!, style: const TextStyle(color: kRed, fontSize: 13)),
                         ],
                         const SizedBox(height: 16),
                         FilledButton(
@@ -216,10 +301,7 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: Row(
           children: [
-            ClipOval(
-              child: Image.asset('assets/app_logo.png', width: 30, height: 30,
-                  errorBuilder: (_, __, ___) => const SizedBox(width: 30)),
-            ),
+            const RgtLogo(size: 30),
             const SizedBox(width: 10),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
