@@ -70,20 +70,23 @@ jobs:
             grep -q 'android.permission.INTERNET' "$MANIFEST" && echo "INTERNET permission add ho gayi"
           fi
 
-      - name: Disable release lint (plugin lint crash)
+      - name: Disable lint in all modules (plugin lint crash)
         working-directory: mobile
         run: |
-          GRADLE=android/app/build.gradle
-          if [ -f "$GRADLE" ] && ! grep -q checkReleaseBuilds "$GRADLE"; then
-            python3 - "$GRADLE" <<'PY'
-          import sys
-          path = sys.argv[1]
-          text = open(path).read()
-          block = "android {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }"
-          open(path, "w").write(text.replace("android {", block, 1))
-          PY
-            echo "lint block added"
-            grep -n -A3 "lint {" "$GRADLE" | head -6
+          ROOT=android/build.gradle
+          if [ -f "$ROOT" ] && ! grep -q 'contains("lint")' "$ROOT"; then
+            cat >> "$ROOT" <<'GRADLE'
+
+          subprojects {
+              tasks.whenTaskAdded { task ->
+                  if (task.name.toLowerCase().contains("lint")) {
+                      task.enabled = false
+                  }
+              }
+          }
+          GRADLE
+            echo "lint disabled for all modules"
+            tail -8 "$ROOT"
           fi
 
       - name: Pub get
