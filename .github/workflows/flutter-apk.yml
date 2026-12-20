@@ -70,6 +70,22 @@ jobs:
             grep -q 'android.permission.INTERNET' "$MANIFEST" && echo "INTERNET permission add ho gayi"
           fi
 
+      - name: Disable release lint (plugin lint crash)
+        working-directory: mobile
+        run: |
+          GRADLE=android/app/build.gradle
+          if [ -f "$GRADLE" ] && ! grep -q checkReleaseBuilds "$GRADLE"; then
+            python3 - "$GRADLE" <<'PY'
+          import sys
+          path = sys.argv[1]
+          text = open(path).read()
+          block = "android {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }"
+          open(path, "w").write(text.replace("android {", block, 1))
+          PY
+            echo "lint block added"
+            grep -n -A3 "lint {" "$GRADLE" | head -6
+          fi
+
       - name: Pub get
         working-directory: mobile
         run: flutter pub get
