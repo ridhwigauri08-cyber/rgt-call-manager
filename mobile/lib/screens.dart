@@ -1,4 +1,4 @@
-import 'package:file_picker/file_picker.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import 'api.dart';
@@ -737,11 +737,9 @@ class _KbPageState extends State<KbPage> {
   }
 
   Future<void> _upload() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['csv', 'xlsx'],
-    );
-    final path = result?.files.single.path;
+    const group = XTypeGroup(label: 'Data file', extensions: ['csv', 'xlsx']);
+    final picked = await openFile(acceptedTypeGroups: const [group]);
+    final path = picked?.path;
     if (path == null) return;
     setState(() => _busy = true);
     try {
@@ -1093,12 +1091,15 @@ class _AudioPageState extends State<AudioPage> {
   Map<String, dynamic>? _result;
 
   Future<void> _pick() async {
-    final res = await FilePicker.platform.pickFiles(type: FileType.audio);
-    final file = res?.files.single;
-    if (file?.path == null) return;
+    const group = XTypeGroup(
+      label: 'Audio',
+      extensions: ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'amr'],
+    );
+    final picked = await openFile(acceptedTypeGroups: const [group]);
+    if (picked == null) return;
     setState(() {
-      _path = file!.path;
-      _name = file.name;
+      _path = picked.path;
+      _name = picked.name;
     });
   }
 
