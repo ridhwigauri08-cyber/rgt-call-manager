@@ -8,58 +8,54 @@ on:
       target:
         description: "Kahan deploy karna hai"
         required: true
-        default: "render"
+        default: "auto"
         type: choice
         options:
-          - render
+          - auto
           - image-only
 
 concurrency:
   group: deploy-backend
   cancel-in-progress: false
 
+env:
+  # APP_BASE_URL variable set ho to wahi, warna live URL (Render blueprint se bana hai)
+  FALLBACK_HEALTH_URL: https://rgt-call-manager.onrender.com
+
 jobs:
-  # ---------------------------------------------------------------- preflight
   preflight:
     name: Deploy config check
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    # image-only maanga ho to check skip
-    if: github.event_name != 'workflow_dispatch' || github.event.inputs.target != 'image-only'
-
-    env:
-      RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
-      HEALTH_URL: ${{ vars.APP_BASE_URL }}
-
+    outputs:
+      health_url: ${{ steps.cfg.outputs.health_url }}
+      has_hook: ${{ steps.cfg.outputs.has_hook }}
     steps:
-      - name: Secrets/variables check
+      - name: Config check
+        id: cfg
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+          BASE: ${{ vars.APP_BASE_URL }}
         run: |
-          missing=0
-          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
-            echo "::error::RENDER_DEPLOY_HOOK secret set nahi hai — deploy kuch nahi hoga (Settings -> Secrets and variables -> Actions -> Secrets)"
-            missing=1
+          HEALTH_URL="${BASE:-$FALLBACK_HEALTH_URL}"
+          HEALTH_URL="${HEALTH_URL%/}"
+          echo "health_url=$HEALTH_URL" >> "$GITHUB_OUTPUT"
+          echo "Health URL: $HEALTH_URL"
+          if [ -n "$HOOK" ]; then
+            echo "has_hook=true" >> "$GITHUB_OUTPUT"
+            echo "Render deploy hook set hai — deploy trigger hoga"
+          else
+            echo "has_hook=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::RENDER_DEPLOY_HOOK set nahi hai — Render ka auto-deploy (GitHub push par) use hoga, workflow sirf health verify karega"
           fi
-          if [ -z "$HEALTH_URL" ]; then
-            echo "::error::APP_BASE_URL variable set nahi hai (Settings -> Secrets and variables -> Actions -> Variables)"
-            missing=1
-          fi
-          if [ "$missing" -ne 0 ]; then
-            echo "::error::Deploy config adhoora hai. Setup: DEPLOY.md section 2."
-            exit 1
-          fi
-          echo "Config theek hai: hook set, health URL = $HEALTH_URL"
 
-  # ------------------------------------------------------------------- image
   image:
     name: Build image (GHCR)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: preflight
-    if: always() && (needs.preflight.result == 'success' || needs.preflight.result == 'skipped')
     permissions:
       contents: read
       packages: write
-
     steps:
       - uses: actions/checkout@v4
 
@@ -83,45 +79,55 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  # ------------------------------------------------------------------ render
   render:
     name: Trigger Render deploy
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [preflight, image]
-    if: >-
-      needs.preflight.result == 'success' &&
-      (github.event_name != 'workflow_dispatch' || github.event.inputs.target == 'render')
-
+    if: github.event.inputs.target != 'image-only'
     env:
-      RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
-      HEALTH_URL: ${{ vars.APP_BASE_URL }}
-
+      HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+      HEALTH_URL: ${{ needs.preflight.outputs.health_url }}
+      HAS_HOOK: ${{ needs.preflight.outputs.has_hook }}
     steps:
-      - name: Trigger deploy hook
+      - name: Trigger deploy
+        if: env.HAS_HOOK == 'true'
         run: |
-          # Render ka deploy hook bina auth ke POST hota hai; response me deploy id aati hai
-          code=$(curl -sS -o /tmp/render.json -w '%{http_code}' -X POST "$RENDER_DEPLOY_HOOK")
-          echo "HTTP $code"
-          cat /tmp/render.json || true
-          if [ "$code" -lt 200 ] || [ "$code" -ge 300 ]; then
-            echo "::error::Render deploy hook fail (HTTP $code) — hook URL galat ya expire ho gaya"
-            exit 1
-          fi
+          echo "Deploy hook trigger kar rahe hain…"
+          code=$(curl -sS -o /dev/null -w "%{http_code}" -X POST "$HOOK")
+          echo "Render response: HTTP $code"
+          case "$code" in
+            2*) echo "Deploy trigger ho gaya" ;;
+            *) echo "::error::Render deploy hook ne HTTP $code diya"; exit 1 ;;
+          esac
 
-      - name: Wait for health (max 5 min)
+      - name: Skip trigger (auto-deploy)
+        if: env.HAS_HOOK != 'true'
+        run: echo "Hook nahi hai — Render auto-deploy par bharosa, seedha health check"
+
+      - name: Wait for health
         run: |
+          echo "Health check: $HEALTH_URL/api/health"
           for i in $(seq 1 30); do
-            if body=$(curl -fsS "$HEALTH_URL/api/health" 2>/dev/null); then
+            body=$(curl -fsS --max-time 20 "$HEALTH_URL/api/health" 2>/dev/null || true)
+            if echo "$body" | grep -q '"status": *"ok"'; then
               echo "Healthy: $body"
-              echo "$body" | grep -q '"status": *"ok"' || {
-                echo "::error::Health endpoint ne ok nahi kaha: $body"
-                exit 1
-              }
               exit 0
             fi
-            echo "try $i/30 — abhi ready nahi"
+            echo "try $i — abhi jawab nahi ($(echo "$body" | head -c 120))"
             sleep 10
           done
-          echo "::error::5 minute me $HEALTH_URL/api/health up nahi hua — Render logs dekhein"
+          echo "::error::Health check fail — $HEALTH_URL/api/health ne 5 minute me ok nahi diya"
           exit 1
+
+      - name: Database backend check
+        run: |
+          body=$(curl -fsS --max-time 20 "$HEALTH_URL/api/health" || true)
+          echo "$body"
+          if echo "$body" | grep -q '"database": *"sqlite"'; then
+            echo "::warning::App SQLite par chal raha hai — DATABASE_URL set karein, warna restart par data jayega"
+          fi
+          if echo "$body" | grep -q '"database_ok": *false'; then
+            echo "::error::Database connect nahi ho raha (DATABASE_URL check karein)"
+            exit 1
+          fi
