@@ -39,18 +39,11 @@ jobs:
           --health-timeout 5s
           --health-retries 5
 
+    # Sirf database/paths yahan — login wali values conftest.py khud set karta hai,
+    # warna tests "test123" se login karte hain aur app doosra password maangta hai.
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/rgt_test
       DATA_DIR: ${{ github.workspace }}/data
-      SESSION_SECRET: ci-session-secret
-      ADMIN_USER: admin
-      ADMIN_PASSWORD: ci-password
-      AGENT_NUMBERS: "919876543210"
-      AGENT_DIRECT_NUMBER: "08064269488"
-      MAIN_ENQUIRY_NUMBER: "8310433838"
-      APP_BASE_URL: https://example.com
-      WEBHOOK_TOKEN: ""
-      SYNC_SECRET: ""
 
     steps:
       - uses: actions/checkout@v4

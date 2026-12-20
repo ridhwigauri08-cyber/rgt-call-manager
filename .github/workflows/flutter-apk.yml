@@ -42,6 +42,14 @@ jobs:
       - name: Flutter version
         run: flutter --version
 
+      - name: Generate platform folders (android/)
+        working-directory: mobile
+        run: |
+          if [ ! -d android ]; then
+            echo "android/ nahi hai — flutter create se bana rahe hain"
+            flutter create --platforms=android --org com.rgtgolagaddi --project-name rgt_call_manager .
+          fi
+
       - name: Pub get
         working-directory: mobile
         run: flutter pub get
