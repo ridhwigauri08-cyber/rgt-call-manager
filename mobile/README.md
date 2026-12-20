@@ -39,3 +39,12 @@ flutter build appbundle --release    # Play Store ke liye
 
 > Yeh app sandbox me **compile nahi hui** (Flutter SDK wahan nahi hai). `flutter analyze`
 > chala kar pehli baar build karein; error aaye to bhej dein, theek kar dunga.
+
+## Server URL (login screen)
+
+App kholne par pehli line me backend ka URL daalein — jaise
+`https://rgt-call-manager.onrender.com` (bina `/mcp`, bina trailing slash).
+URL save ho jata hai; agli baar sirf password maangega.
+
+> Release APK me `INTERNET` permission build ke waqt add hoti hai
+> (`.github/workflows/flutter-apk.yml`), warna "Failed host lookup" aata hai.
