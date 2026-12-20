@@ -1,0 +1,98 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "tests/**"
+      - "requirements*.txt"
+      - "Dockerfile"
+  pull_request:
+    paths:
+      - "app/**"
+      - "tests/**"
+  workflow_dispatch:
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests (Postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: rgt_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/rgt_test
+      DATA_DIR: ${{ github.workspace }}/data
+      SESSION_SECRET: ci-session-secret
+      ADMIN_USER: admin
+      ADMIN_PASSWORD: ci-password
+      AGENT_NUMBERS: "919876543210"
+      AGENT_DIRECT_NUMBER: "08064269488"
+      MAIN_ENQUIRY_NUMBER: "8310433838"
+      APP_BASE_URL: https://example.com
+      WEBHOOK_TOKEN: ""
+      SYNC_SECRET: ""
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Apply schema
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f app/schema.sql
+          psql "$DATABASE_URL" -c "\dt"
+
+      - name: Run tests
+        run: python -m pytest -q
+
+  docker:
+    name: Docker image build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image (no push)
+        run: docker build -t rgt-call-manager:ci .
+
+      - name: Smoke test container
+        run: |
+          docker run -d --name smoke -p 8000:8000 \
+            -e ADMIN_PASSWORD=ci -e SESSION_SECRET=ci -e DATA_DIR=/app/data \
+            rgt-call-manager:ci
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8000/api/health; then break; fi
+            sleep 2
+          done
+          docker logs smoke
+          docker rm -f smoke
