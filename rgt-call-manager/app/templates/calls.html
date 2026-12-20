@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Call Records{% endblock %}
+{% block heading %}Call Records{% endblock %}
+{% block actions %}
+  <a class="btn" href="/plan/export.csv">Export plan CSV</a>
+{% endblock %}
+
+{% block content %}
+<section class="card">
+  <form method="get" class="filters">
+    <input type="search" name="q" value="{{ q }}" placeholder="Number ya notes me search">
+    <select name="direction">
+      <option value="">Sab direction</option>
+      <option value="inbound" {{ 'selected' if direction == 'inbound' else '' }}>Inbound</option>
+      <option value="outbound" {{ 'selected' if direction == 'outbound' else '' }}>Outbound</option>
+    </select>
+    <select name="status">
+      <option value="">Sab status</option>
+      {% for s in ['answered', 'missed', 'no_answer', 'ringing', 'failed'] %}
+        <option value="{{ s }}" {{ 'selected' if status == s else '' }}>{{ s }}</option>
+      {% endfor %}
+    </select>
+    <select name="query_type">
+      <option value="">Sab topic</option>
+      {% for key, meta in QUERY_TYPES.items() %}
+        <option value="{{ key }}" {{ 'selected' if query_type == key else '' }}>{{ meta.label }}</option>
+      {% endfor %}
+    </select>
+    <select name="days">
+      {% for d in [1, 7, 30, 90, 365] %}
+        <option value="{{ d }}" {{ 'selected' if days == d else '' }}>{{ d }} din</option>
+      {% endfor %}
+    </select>
+    <button class="btn primary" type="submit">Filter</button>
+  </form>
+
+  <table class="table">
+    <thead>
+      <tr><th>Time (IST)</th><th>Direction</th><th>From</th><th>To</th><th>Topic</th>
+          <th>Status</th><th>Duration</th><th>Recording</th><th>Outcome</th></tr>
+    </thead>
+    <tbody>
+    {% for call in calls %}
+      <tr class="clickable" onclick="location='/calls/{{ call.id }}'">
+        <td>{{ to_ist(call.started_at) }}</td>
+        <td>{{ call.direction }}</td>
+        <td>{{ fmt_phone(call.from_number) }}</td>
+        <td>{{ fmt_phone(call.to_number) }}</td>
+        <td>{{ query_label(call.query_type) }}</td>
+        <td><span class="pill {{ call.status }}">{{ call.status }}</span></td>
+        <td>{{ fmt_duration(call.duration) }}</td>
+        <td>{% if call.recording_url %}<a href="{{ call.recording_url }}" target="_blank" rel="noopener">MP3</a>{% else %}—{% endif %}</td>
+        <td>{{ call.disposition or '—' }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="9" class="muted">Is filter par koi call nahi mili.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}
