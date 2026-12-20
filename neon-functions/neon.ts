@@ -20,4 +20,5 @@ export default defineConfig({
     // "lambda-sync": { src: "functions/lambda-sync.ts" },
   },
 });
+
 "answer-support-questions": { src: "neon-functions/answer-support-questions/index.ts" },
