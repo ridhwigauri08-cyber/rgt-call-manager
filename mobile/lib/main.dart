@@ -90,6 +90,41 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
+    Api.loadOverride().then((_) => _probe());
+  }
+
+  Future<void> _serverSettings() async {
+    final controller = TextEditingController(text: Api().baseUrl);
+    final url = await showDialog<String>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Server setting'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Agar app server se connect na ho (certificate/DNS error), to yahan '
+              'Render ka sahi URL daalein.',
+              style: TextStyle(fontSize: 12, height: 1.4),
+            ),
+            const SizedBox(height: 12),
+            TextField(controller: controller, decoration: const InputDecoration(labelText: 'Server URL')),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'RESET'),
+            child: const Text('Default'),
+          ),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (url == null) return;
+    await Api.setOverride(url == 'RESET' ? null : url);
+    if (!mounted) return;
+    setState(() {});
     _probe();
   }
 
@@ -127,7 +162,17 @@ class _LoginScreenState extends State<LoginScreen> {
         return;
       }
     } catch (e) {
-      setState(() => _error = 'Server se baat nahi hui: $e');
+      final text = '$e';
+      if (text.contains('CERTIFICATE_VERIFY_FAILED') || text.contains('HandshakeException')) {
+        setState(() => _error =
+            'Server ka security certificate match nahi kar raha. Logo ko dabaye rakhein '
+            'aur Render ka sahi URL daalein.');
+      } else if (text.contains('SocketException') || text.contains('Failed host lookup')) {
+        setState(() => _error =
+            'Server tak nahi pahunch paye. Internet check karein, ya logo ko dabaye rakh kar URL badlein.');
+      } else {
+        setState(() => _error = 'Server se baat nahi hui: $e');
+      }
     }
     if (mounted) setState(() => _busy = false);
   }
@@ -158,7 +203,10 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const RgtLogo(size: 112),
+                GestureDetector(
+                  onLongPress: _serverSettings,
+                  child: const RgtLogo(size: 112),
+                ),
                 const SizedBox(height: 14),
                 const Text('RGT Call Manager',
                     style: TextStyle(color: Colors.white, fontSize: 24,

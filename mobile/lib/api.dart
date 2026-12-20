@@ -19,15 +19,40 @@ class Api {
     defaultValue: 'https://rgt-call-manager.onrender.com',
   );
 
+  /// Device par override (logo ko dabaye rakh kar set hota hai) — TLS/DNS
+  /// problem aane par URL badalne ka rasta.
+  static String? overrideBase;
+
   /// Native (Kotlin) file picker — platform channel.
   static const _picker = MethodChannel('rgt/file');
 
-  Api({this.baseUrl = bakedBase});
+  Api();
 
-  final String baseUrl;
+  String get baseUrl =>
+      (overrideBase != null && overrideBase!.trim().isNotEmpty)
+          ? overrideBase!.trim().replaceAll(RegExp(r'/$'), '')
+          : bakedBase;
+
+  static Future<void> loadOverride() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(_kOverride);
+    if (saved != null && saved.isNotEmpty) overrideBase = saved;
+  }
+
+  static Future<void> setOverride(String? url) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (url == null || url.trim().isEmpty) {
+      overrideBase = null;
+      await prefs.remove(_kOverride);
+      return;
+    }
+    overrideBase = url.trim().replaceAll(RegExp(r'/$'), '');
+    await prefs.setString(_kOverride, overrideBase!);
+  }
   String? _cookie;
 
   static const _kBase = 'rgt_base_url';
+  static const _kOverride = 'rgt_base_override';
   static const _kCookie = 'rgt_cookie';
 
   bool get isLoggedIn => _cookie != null;
