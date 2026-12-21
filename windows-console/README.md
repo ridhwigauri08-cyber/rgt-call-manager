@@ -65,3 +65,14 @@ Zaroorat: Python 3.10+ (python.org, "Add Python to PATH" tick).
 
 EXE me kya-kya bundle hota hai: app + UI + logo + icon + tkinter file picker.
 Backend phir bhi Render par hi rehta hai (EXE sirf console hai, data wahi rehta hai).
+
+### Python nahi hai to?
+
+`build-exe.bat` khud install karne ki koshish karta hai:
+1. Pehle `winget` se Python 3.12 (`winget install -e --id Python.Python.3.12`)
+2. Na ho to python.org se official installer download karke **silent install** karta hai
+   (`PrependPath=1`, tkinter + pip included)
+3. Phir venv + PyInstaller chalta hai
+
+Agar company network install rokta hai, to manual:
+python.org → Python 3.12 → install karte waqt **"Add python.exe to PATH"** tick → phir `build-exe.bat`.
