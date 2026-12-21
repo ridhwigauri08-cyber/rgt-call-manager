@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RGT Call Manager — Console</title>
+<link rel="icon" type="image/png" href="/static/logo.png">
+<link rel="icon" type="image/x-icon" href="/static/icon.ico">
+<link rel="apple-touch-icon" href="/static/logo.png">
+<meta name="theme-color" content="#f4f7fb">
 <style>
   :root{
     --bg:#f4f7fb; --bg2:#e9eff7; --panel:#ffffff; --panel2:#f8fbff;
@@ -19,7 +23,13 @@
     background:radial-gradient(1100px 500px at 90% -10%,rgba(46,134,193,.10),transparent 60%),
                radial-gradient(900px 480px at -10% 100%,rgba(245,158,11,.10),transparent 60%),
                linear-gradient(160deg,var(--bg),var(--bg2));}
-  .app{display:grid;grid-template-columns:238px 1fr;min-height:100vh}
+  /* watermark background — har jagah halka logo */
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background:url('/static/logo.png') no-repeat center 38%/620px auto;
+    opacity:.045;filter:grayscale(.15)}
+  body::after{content:"";position:fixed;right:-60px;bottom:-60px;width:420px;height:420px;pointer-events:none;
+    background:url('/static/logo.png') no-repeat center/contain;opacity:.035;z-index:0}
+  .app{display:grid;grid-template-columns:238px 1fr;min-height:100vh;position:relative;z-index:1}
 
   /* ---------- sidebar ---------- */
   aside{background:#ffffff;border-right:1px solid var(--line);padding:16px 12px;position:sticky;top:0;height:100vh;overflow:auto}
@@ -28,11 +38,14 @@
   .brand h1{margin:0;font-size:15px;line-height:1.15;color:var(--text)}
   .brand p{margin:2px 0 0;font-size:10.5px;color:var(--dim)}
   nav{display:flex;flex-direction:column;gap:4px}
-  nav button{display:flex;align-items:center;gap:10px;background:transparent;border:1px solid transparent;
-    color:var(--dim);padding:10px 12px;border-radius:11px;font-size:13.5px;cursor:pointer;text-align:left}
-  nav button:hover{background:#f1f6fc;color:var(--text)}
-  nav button.active{background:linear-gradient(90deg,rgba(234,124,12,.14),rgba(234,124,12,.04));
-    border-color:rgba(234,124,12,.45);color:#8a4700;font-weight:700}
+  nav button{display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,#ffffff,#eef4fa);
+    border:1px solid var(--line);color:#365b76;padding:10px 12px;border-radius:11px;font-size:13.5px;cursor:pointer;
+    text-align:left;box-shadow:0 2px 0 #c9d7e5,0 4px 10px rgba(16,42,67,.06);
+    transition:transform .12s ease,box-shadow .12s ease}
+  nav button:hover{transform:translateY(-1px);box-shadow:0 3px 0 #c9d7e5,0 8px 16px rgba(16,42,67,.10)}
+  nav button:active{transform:translateY(1px);box-shadow:0 1px 0 #c9d7e5,0 2px 6px rgba(16,42,67,.08)}
+  nav button.active{background:linear-gradient(180deg,#ffe0b0,#f8b866);border-color:#e0a24a;color:#6b3700;
+    font-weight:800;box-shadow:0 2px 0 #c07c22,0 6px 14px rgba(234,124,12,.28)}
   nav button .k{margin-left:auto;font-size:10px;color:var(--soft)}
   .side-foot{margin-top:18px;font-size:11px;color:var(--dim);line-height:1.5}
 
@@ -76,11 +89,16 @@
   .pill.blue{color:#1d6fa5;border-color:rgba(46,134,193,.4);background:#eff8ff}
 
   /* ---------- controls ---------- */
-  button.btn{background:linear-gradient(180deg,var(--amber),var(--orange));color:#3b1d00;border:0;
-    border-radius:11px;padding:9px 15px;font-weight:700;cursor:pointer;font-size:13px}
-  button.btn:hover{filter:brightness(1.04)}
-  button.btn.ghost{background:#fff;color:#b45309;border:1px solid rgba(245,158,11,.55);font-weight:600}
-  button.btn.ghost:hover{background:#fffbeb}
+  button.btn{background:linear-gradient(180deg,#ffc766,var(--orange));color:#3b1d00;border:0;
+    border-radius:12px;padding:9px 15px;font-weight:800;cursor:pointer;font-size:13px;
+    box-shadow:0 3px 0 #b8620a,0 8px 18px rgba(234,124,12,.28),inset 0 1px 0 rgba(255,255,255,.7);
+    transition:transform .12s ease,box-shadow .12s ease}
+  button.btn:hover{transform:translateY(-1px);box-shadow:0 4px 0 #b8620a,0 12px 22px rgba(234,124,12,.32),inset 0 1px 0 rgba(255,255,255,.7)}
+  button.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #b8620a,0 4px 10px rgba(234,124,12,.22)}
+  button.btn.ghost{background:linear-gradient(180deg,#ffffff,#eef4fa);color:#b45309;border:1px solid #e6c48a;
+    font-weight:700;box-shadow:0 2px 0 #d8dde4,0 4px 10px rgba(16,42,67,.07)}
+  button.btn.ghost:hover{background:linear-gradient(180deg,#fffaf0,#fdeccd);transform:translateY(-1px)}
+  button.icon{box-shadow:0 2px 0 #d8dde4,0 4px 10px rgba(16,42,67,.06)}
   button.btn.sm{padding:6px 11px;font-size:12px;border-radius:9px}
   button.btn:disabled{opacity:.5;cursor:not-allowed}
   button.icon{background:#fff;border:1px solid var(--line);color:var(--dim);border-radius:9px;padding:6px 9px;cursor:pointer}
@@ -96,14 +114,20 @@
 
   /* ---------- brands (original look: white tile, full colour logo) ---------- */
   .brands{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
-  .brand-tile{background:#ffffff;border:1px solid var(--line);border-radius:13px;padding:10px;text-align:center;
-    box-shadow:0 4px 12px rgba(16,42,67,.06)}
-  .brand-tile img{width:100%;height:58px;object-fit:contain;background:transparent}
-  .brand-tile span{display:block;margin-top:7px;font-size:9.5px;font-weight:700;color:#123c5c;line-height:1.2}
-  .brand-strip{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 12px;scroll-behavior:smooth}
-  .brand-strip::-webkit-scrollbar{height:8px}
-  .brand-strip::-webkit-scrollbar-thumb{background:rgba(245,158,11,.5);border-radius:6px}
-  .brand-strip .brand-tile{flex:0 0 136px}
+  .brand-tile{background:#ffffff;border:1px solid var(--line);border-radius:14px;padding:12px 10px 10px;
+    text-align:center;box-shadow:0 3px 0 #dfe8f1,0 8px 18px rgba(16,42,67,.08);display:flex;
+    flex-direction:column;align-items:center;justify-content:center;height:128px}
+  .brand-tile img{width:100%;height:76px;object-fit:contain;object-position:center;background:transparent;display:block}
+  .brand-tile span{display:block;margin-top:8px;font-size:9.5px;font-weight:800;color:#123c5c;line-height:1.15;
+    max-height:22px;overflow:hidden}
+  /* left-to-right auto scroll (marquee) */
+  .brand-strip{overflow:hidden;padding:6px 0 14px;position:relative;
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent);
+    mask-image:linear-gradient(90deg,transparent,#000 40px,#000 calc(100% - 40px),transparent)}
+  .brand-track{display:flex;gap:12px;width:max-content;animation:marquee 34s linear infinite}
+  .brand-strip:hover .brand-track{animation-play-state:paused}
+  @keyframes marquee{from{transform:translateX(-50%)} to{transform:translateX(0)}}
+  .brand-track .brand-tile{flex:0 0 136px}
   .strip-head{display:flex;align-items:center;gap:10px;margin:20px 0 10px}
   .strip-head h3{margin:0}
   .strip-head button{margin-left:auto}
@@ -161,6 +185,14 @@ const S = { tab:'dash', info:{}, auto:false, timer:null, enqGroup:'app', enqStat
 function el(html){ const d=document.createElement('div'); d.innerHTML=html.trim(); return d.firstElementChild; }
 function esc(v){ return String(v ?? '').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function fmt(v){ return (v===null||v===undefined||v==='')?'—':v; }
+/* 918310433838 -> +91 83104 33838 ; 8310433838 -> +91 83104 33838 */
+function ph(v){
+  const d = String(v ?? '').replace(/\D/g, '');
+  if (d.length === 12 && d.startsWith('91')) return '+91 ' + d.slice(2,7) + ' ' + d.slice(7);
+  if (d.length === 11 && d.startsWith('0'))  return '+91 ' + d.slice(1,6) + ' ' + d.slice(6);
+  if (d.length === 10) return '+91 ' + d.slice(0,5) + ' ' + d.slice(5);
+  return v ? String(v) : '—';
+}
 function toast(msg, ms=4000){ const t=document.getElementById('toast'); t.textContent=msg; t.style.display='block';
   clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none', ms); }
 function openModal(title, bodyHtml, onMount){
@@ -320,7 +352,7 @@ async function renderDash(){
     ['Inbound calls', st.total ?? 0, (st.today ?? 0) + ' aaj'],
     ['Answer rate', (st.answer_rate ?? 0) + '%', (st.answered ?? 0) + ' answered'],
     ['Missed', st.missed ?? 0, 'callback chahiye'],
-    ['Outbound plan', plan.open ?? 0, 'pending items'],
+    ['Outbound plan', plan.open ?? 0, planReason(plan)],
     ['KB entries', kbs.total ?? 0, 'knowledge base'],
     ['Callers', st.callers ?? 0, 'unique numbers'],
   ];
@@ -372,9 +404,11 @@ async function renderDash(){
       <button class="btn ghost sm" onclick="scrollBrands(1)">›</button>
     </div>
     <div class="brand-strip" id="brand-strip">
-      ${BRANDS.map(([f,n])=>`
-        <div class="brand-tile"><img src="/static/brands/${f}" alt="${esc(n)}"
-          onerror="this.style.opacity=.25"><span>${esc(n)}</span></div>`).join('')}
+      <div class="brand-track">
+        ${[...BRANDS, ...BRANDS].map(([f,n])=>`
+          <div class="brand-tile"><img src="/static/brands/${f}" alt="${esc(n)}"
+            onerror="this.style.opacity=.25"><span>${esc(n)}</span></div>`).join('')}
+      </div>
     </div>`;
 
   pingStatus();
@@ -382,6 +416,16 @@ async function renderDash(){
     const el = document.getElementById('dash-mode');
     if (el) el.textContent = (r.dry_run ? 'haan (live call off)' : 'nahi (live calls on)');
   }).catch(()=>{});
+}
+
+function planReason(plan){
+  const c = plan.counts || {};
+  const parts = [];
+  if (c.pending) parts.push(c.pending + ' pending');
+  if (c.calling) parts.push(c.calling + ' calling');
+  if (c.no_answer) parts.push(c.no_answer + ' no-answer');
+  if (c.callback) parts.push(c.callback + ' callback');
+  return parts.length ? parts.join(' · ') : 'pending items';
 }
 
 function scrollBrands(dir){
@@ -407,7 +451,7 @@ async function renderCalls(){
         <th>Duration</th><th>Time</th><th></th></tr></thead>
       <tbody>${rows.map(c=>`<tr>
         <td><span class="pill ${c.direction==='outbound'?'warn':'ok'}">${esc(c.direction)}</span></td>
-        <td>${esc(c.direction==='outbound'?c.to:c.from)}</td>
+        <td>${esc(ph(c.direction==='outbound'?c.to:c.from))}</td>
         <td>${esc(c.status)}</td><td>${esc(c.query_label)}</td>
         <td>${c.duration||0}s</td><td class="muted">${esc(c.started_ist)}</td>
         <td><button class="btn ghost sm" onclick="callDetail(${c.id})">Detail</button></td>
@@ -427,7 +471,7 @@ async function callDetail(id){
         <span class="pill blue">${esc(c.query_label)}</span>
         <span class="pill">${esc(c.duration_label||'')}</span>
       </div>
-      <p class="muted">${esc(c.from)} → ${esc(c.to)} · ${esc(c.started_ist)}</p>
+      <p class="muted">${esc(ph(c.from))} → ${esc(ph(c.to))} · ${esc(c.started_ist)}</p>
       <h3>Summary</h3><div class="mono">${esc(c.summary||'—')}</div>
       <h3>Transcript</h3><div class="mono">${esc(c.transcript||'—')}</div>
       <h3>Instruction</h3><div class="mono">${esc(c.instruction||'—')}</div>
@@ -457,7 +501,7 @@ async function renderEnq(){
       <table><thead><tr><th>Name</th><th>Phone</th><th>Source</th><th>Query</th>
         <th>Status</th><th>Time</th><th></th></tr></thead>
       <tbody>${rows.map(e=>`<tr>
-        <td>${esc(e.name||'—')}</td><td>${esc(e.phone)}</td>
+        <td>${esc(e.name||'—')}</td><td>${esc(ph(e.phone))}</td>
         <td><span class="pill blue">${esc(e.source)}</span></td>
         <td>${esc((e.query||'').slice(0,90))}</td>
         <td><span class="pill ${e.status==='answered'?'ok':'warn'}">${esc(e.status)}</span></td>
@@ -476,7 +520,7 @@ async function enqDetail(id){
       <div class="row"><span class="pill blue">${esc(e.source||'')}</span>
         <span class="pill ${e.status==='answered'?'ok':'warn'}">${esc(e.status||'')}</span></div>
       <p class="mono" style="margin-top:10px">${esc(e.query_text||e.query||'')}</p>
-      <p class="muted">${esc(e.phone||'')} · ${esc(e.name||'')}</p>
+      <p class="muted">${esc(ph(e.phone||''))} · ${esc(e.name||'')}</p>
       <label class="fld">Jawab likhein (KB me bhi jayega)</label>
       <textarea id="ans">${esc(e.answer_text||'')}</textarea>
       <div class="row" style="margin-top:12px;justify-content:flex-end">
@@ -508,7 +552,7 @@ async function renderPlan(){
       <table><thead><tr><th>Name</th><th>Phone</th><th>Topic</th><th>Priority</th>
         <th>Status</th><th>Instruction</th><th></th></tr></thead>
       <tbody>${items.map(p=>`<tr>
-        <td>${esc(p.name||'—')}</td><td>${esc(p.phone)}</td>
+        <td>${esc(p.name||'—')}</td><td>${esc(ph(p.phone))}</td>
         <td>${esc(p.query_label||p.query_type||'')}</td><td>${p.priority||0}</td>
         <td><span class="pill ${p.status==='pending'?'warn':'ok'}">${esc(p.status)}</span></td>
         <td class="muted">${esc((p.answer_text||'').slice(0,110))}</td>
@@ -577,7 +621,7 @@ async function renderMcp(){
     <div class="tbl-wrap"><table><thead><tr><th>Direction</th><th>Number</th><th>Status</th><th>Started</th></tr></thead>
       <tbody>${(calls.items||[]).map(c=>`<tr>
         <td><span class="pill ${c.direction==='outbound'?'warn':'ok'}">${esc(c.direction)}</span></td>
-        <td>${esc(c.direction==='outbound'?c.to_number:c.from_number)}</td>
+        <td>${esc(ph(c.direction==='outbound'?c.to_number:c.from_number))}</td>
         <td>${esc(c.status)}</td><td class="muted">${esc(c.started_at)}</td></tr>`).join('')
         || '<tr><td colspan="4" class="empty">Koi call nahi</td></tr>'}</tbody></table></div>`;
 }

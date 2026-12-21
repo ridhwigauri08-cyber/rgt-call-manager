@@ -184,6 +184,10 @@ def ensure_for_phone(phone: str) -> int | None:
 
 
 def list_items(status: str = "", limit: int = 300) -> list[dict]:
+    try:
+        reset_stale()
+    except Exception:
+        pass
     sql = (
         "SELECT p.*, c.name AS customer_name, c.outstanding, c.call_count, "
         "c.last_call_at FROM plan_items p LEFT JOIN customers c ON c.id = p.customer_id"
@@ -255,7 +259,32 @@ def call_now(item_id: int) -> dict:
             "api_id": result.get("api_id")}
 
 
+STALE_MINUTES = 30
+
+
+def reset_stale() -> int:
+    """'calling' me atke items (call fail/na ho) wapas no_answer — warna pending me hamesha ginte hain."""
+    from datetime import datetime, timedelta, timezone
+
+    cutoff = (datetime.now(timezone.utc) - timedelta(minutes=STALE_MINUTES)).isoformat(timespec="seconds")
+    rows = db.q(
+        "SELECT id FROM plan_items WHERE status = 'calling' "
+        "AND COALESCE(last_attempt_at, updated_at, created_at) < ?",
+        (cutoff,),
+    )
+    stamp = db.now_iso()
+    for row in rows:
+        db.ex("UPDATE plan_items SET status = 'no_answer', outcome = "
+              "COALESCE(outcome, 'call fail / timeout'), updated_at = ? WHERE id = ?",
+              (stamp, row["id"]))
+    return len(rows)
+
+
 def stats() -> dict:
+    try:
+        reset_stale()
+    except Exception:
+        pass
     rows = db.q("SELECT status, COUNT(*) AS n FROM plan_items GROUP BY status")
     counts = {r["status"]: r["n"] for r in rows}
     return {
