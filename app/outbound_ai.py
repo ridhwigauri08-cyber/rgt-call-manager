@@ -117,7 +117,7 @@ def _candidates(limit: int) -> list[dict]:
     for row in rows:
         existing = db.q(
             "SELECT id FROM plan_items WHERE phone = ? AND status IN "
-            "('pending', 'callback', 'no_answer', 'calling') LIMIT 1",
+            "('pending', 'callback', 'no_answer', 'calling', 'called') LIMIT 1",
             (row["phone"],),
         )
         last = db.q(

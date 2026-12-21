@@ -5,11 +5,18 @@ import 'screens.dart';
 
 void main() => runApp(const RgtApp());
 
-const kBrandNavy = Color(0xFF0F1D38);
-const kBrandAmber = Color(0xFFD98A1F);
-const kBrandTeal = Color(0xFF12796B);
-const kGreen = Color(0xFF1F8A55);
-const kRed = Color(0xFFC0392B);
+// AI-matrix palette
+const kMatrixBg = Color(0xFF030B07);      // background
+const kMatrixBg2 = Color(0xFF061710);     // gradient end
+const kCardDark = Color(0xFF0B1F16);      // cards
+const kNeon = Color(0xFF2BFF88);          // accent
+const kNeonDim = Color(0xFF7CE0AC);
+const kBrandNavy = kMatrixBg;
+const kBrandAmber = Color(0xFFF2B33D);
+const kBrandTeal = kNeon;
+const kGreen = kNeon;
+const kRed = Color(0xFFFF5C5C);
+const kTextDim = Color(0xFF8FB9A3);
 
 /// Logo — asset na mile to RGT monogram dikhta hai (kabhi khaali nahi).
 class RgtLogo extends StatelessWidget {
@@ -18,8 +25,8 @@ class RgtLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(size * 0.22),
+    return ClipOval(
+      clipBehavior: Clip.antiAlias,
       child: Image.asset(
         'assets/app_logo.png',
         width: size,
@@ -52,16 +59,52 @@ class RgtApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: kBrandNavy),
-        scaffoldBackgroundColor: const Color(0xFFF4F6FB),
+        brightness: Brightness.dark,
+        colorScheme: const ColorScheme.dark(
+          primary: kNeon,
+          onPrimary: Color(0xFF02150C),
+          secondary: kNeonDim,
+          surface: kCardDark,
+          onSurface: Color(0xFFE6FFF2),
+        ),
+        scaffoldBackgroundColor: kMatrixBg,
+        canvasColor: kMatrixBg,
+        cardColor: kCardDark,
+        cardTheme: CardThemeData(
+          color: kCardDark,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: kNeon.withAlpha(28)),
+          ),
+        ),
         appBarTheme: const AppBarTheme(
-          backgroundColor: kBrandNavy,
-          foregroundColor: Colors.white,
+          backgroundColor: kMatrixBg,
+          foregroundColor: Color(0xFFE6FFF2),
           centerTitle: false,
           elevation: 0,
         ),
         filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(backgroundColor: kBrandNavy),
+          style: FilledButton.styleFrom(
+            backgroundColor: kNeon,
+            foregroundColor: const Color(0xFF02150C),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(foregroundColor: kNeon),
+        ),
+        dividerTheme: DividerThemeData(color: kNeon.withAlpha(20)),
+        textTheme: const TextTheme(
+          bodyMedium: TextStyle(color: Color(0xFFDDF7E9)),
+          bodySmall: TextStyle(color: kTextDim),
+        ),
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: const Color(0xFF061710),
+          indicatorColor: kNeon.withAlpha(40),
+          labelTextStyle: WidgetStatePropertyAll(
+            TextStyle(fontSize: 11, color: Color(0xFFCFEEDD)),
+          ),
         ),
       ),
       home: const LoginScreen(),
@@ -195,8 +238,9 @@ class _LoginScreenState extends State<LoginScreen> {
     final (statusColor, statusText) = _statusView;
 
     return Scaffold(
-      backgroundColor: kBrandNavy,
-      body: SafeArea(
+      backgroundColor: kMatrixBg,
+      body: MatrixBackground(
+        child: SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(22),
@@ -294,13 +338,74 @@ class _LoginScreenState extends State<LoginScreen> {
                 const Text('RGT Gola Gaddi · RGT The Smart Choice · RGT Group',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Color(0xFF8FA0BE), fontSize: 11)),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// Halka matrix grid + glyph columns — background ke liye.
+class MatrixBackground extends StatelessWidget {
+  const MatrixBackground({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [kMatrixBg, kMatrixBg2, kMatrixBg],
+            ),
+          ),
+        ),
+        Positioned.fill(
+          child: CustomPaint(painter: _MatrixPainter()),
+        ),
+        child,
+      ],
+    );
+  }
+}
+
+class _MatrixPainter extends CustomPainter {
+  static const glyphs = ['0', '1', 'र', 'ग', 'ट', 'म', '₹', '#'];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final grid = Paint()
+      ..color = kNeon.withAlpha(10)
+      ..strokeWidth = 1;
+    for (double x = 0; x < size.width; x += 28) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
+    }
+    for (double y = 0; y < size.height; y += 28) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
+    final text = Paint()..color = kNeon.withAlpha(22);
+    for (double x = 10; x < size.width; x += 56) {
+      for (double y = 20; y < size.height; y += 96) {
+        final tp = TextPainter(
+          text: TextSpan(
+            text: glyphs[((x ~/ 56) + (y ~/ 96)) % glyphs.length],
+            style: TextStyle(color: text.color, fontSize: 12, fontWeight: FontWeight.w700),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(canvas, Offset(x, y));
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 // ------------------------------------------------------------------- home

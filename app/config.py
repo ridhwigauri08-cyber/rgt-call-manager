@@ -145,8 +145,13 @@ class Settings:
         self.samvaad_workspace_id = _env("SAMVAAD_WORKSPACE_ID", "01a16eb7-a8ae-7ddb-9246-e461ee4db2f5")
         self.samvaad_app_id = _env("SAMVAAD_APP_ID", "Conversatio-3f2401da-4b9e")
         self.samvaad_deployment_id = _env("SAMVAAD_DEPLOYMENT_ID", "RGT-Gola-Ga-3916e00f-1d1c")
-        self.samvaad_outbound_path = _env("SAMVAAD_OUTBOUND_PATH",
-                                          "/api/outbounds/v1/orgs/{org}/workspaces/{ws}/outbound-calls")
+        self.samvaad_outbound_path = _env(
+            "SAMVAAD_OUTBOUND_PATH",
+            "/api/outbounds/v1/orgs/{org}/workspaces/{ws}/outbounds")
+        self.samvaad_app_version = int(_env("SAMVAAD_APP_VERSION", "19"))
+        self.samvaad_connection_id = _env("SAMVAAD_CONNECTION_ID", "")
+        self.samvaad_agent_number = _env("SAMVAAD_AGENT_NUMBER", "918064269488")
+        self.samvaad_webhook_url = _env("SAMVAAD_WEBHOOK_URL", "")
         self.samvaad_dry_run = _bool("SAMVAAD_DRY_RUN", True)
         self.mcp_health_url = _env("MCP_HEALTH_URL", "https://rgt-mcp.onrender.com/api/health")
 

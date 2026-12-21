@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 
-const _navy = Color(0xFF0F1D38);
-const _amber = Color(0xFFD98A1F);
-const _green = Color(0xFF1F8A55);
-const _red = Color(0xFFC0392B);
-const _teal = Color(0xFF12796B);
+const _navy = Color(0xFF061710);
+const _amber = Color(0xFFF2B33D);
+const _green = Color(0xFF2BFF88);
+const _red = Color(0xFFFF5C5C);
+const _teal = Color(0xFF2BFF88);
+const _card = Color(0xFF0B1F16);
+const _dim = Color(0xFF8FB9A3);
 
 const brands = <List<String>>[
   ['assets/brands/rgt_smart_choice.png', 'RGT The Smart Choice'],
@@ -665,6 +667,8 @@ class MoreTab extends StatelessWidget {
             () => Navigator.push(context, MaterialPageRoute(builder: (_) => AudioPage(api: api)))),
         _tile(context, Icons.people, 'Team (admin + executive)', isAdmin ? 'User add / password badlein' : 'Sirf admin',
             () => Navigator.push(context, MaterialPageRoute(builder: (_) => UsersPage(api: api, isAdmin: isAdmin)))),
+        _tile(context, Icons.hub, 'App guide', 'App kaise kaam karta hai — poora flow',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AppGuidePage()))),
         _tile(context, Icons.checklist, 'Kaam karne ka tarika', 'Instructions',
             () => Navigator.push(context, MaterialPageRoute(builder: (_) => InfoPage(api: api, showInstructions: true)))),
         _tile(context, Icons.info_outline, 'App ke baare me', 'RGT Group',
@@ -1910,7 +1914,9 @@ class _CallDetailPageState extends State<CallDetailPage> {
                     child: FilledButton.icon(
                       onPressed: () => Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (_) => McpTab(api: widget.api)),
+                        MaterialPageRoute(
+                          builder: (_) => OutboundPlanPage(api: widget.api),
+                        ),
                       ),
                       icon: const Icon(Icons.replay, size: 18),
                       label: const Text('Outbound plan kholen'),
@@ -1918,6 +1924,116 @@ class _CallDetailPageState extends State<CallDetailPage> {
                   ),
               ],
             ),
+    );
+  }
+}
+
+// --------------------------------------------------- outbound plan (page)
+class OutboundPlanPage extends StatelessWidget {
+  const OutboundPlanPage({super.key, required this.api});
+  final Api api;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF030B07),
+      appBar: AppBar(
+        title: const Text('Outbound plan'),
+        actions: const [],
+      ),
+      body: McpTab(api: api),
+    );
+  }
+}
+
+// ------------------------------------------------------------- app guide
+class AppGuidePage extends StatelessWidget {
+  const AppGuidePage({super.key});
+
+  Widget _section(String title, List<String> lines) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title,
+                style: const TextStyle(
+                    fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF2BFF88))),
+            const SizedBox(height: 8),
+            for (final line in lines)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('•  ', style: TextStyle(color: Color(0xFF2BFF88))),
+                    Expanded(
+                      child: Text(line,
+                          style: const TextStyle(fontSize: 12.5, height: 1.45)),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('App guide')),
+      body: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          _section('RGT Call Manager kya hai', [
+            'RGT Gola Gaddi mandi ka call aur enquiry system — inbound calls, outbound follow-up aur knowledge base, sab ek app me.',
+            'Voice agent "Shubh" Samvaad par chalta hai; saara data call manager ke apne server (Render) aur database (Neon) me aata hai.',
+            'Kisan app, Admin app aur Khatabook se data sync hota hai, taaki ek hi jagah poora record rahe.',
+          ]),
+          _section('Inbound call ka flow', [
+            '1. Kisan call karta hai — call Samvaad ke number par jaati hai, Shubh baat karta hai.',
+            '2. Call khatam hone par Samvaad webhook bhejta hai (transcript, recording, duration).',
+            '3. Webhook pehle rgt-mcp server par aata hai, jo use call manager ko forward karta hai.',
+            '4. Call manager call record, summary aur topic bana kar database me rakhta hai.',
+            '5. App ke Calls tab me entry dikhti hai — tap karke transcript, summary aur recording dekh sakte hain.',
+          ]),
+          _section('Outbound call ka flow', [
+            '1. MCP tab me "Plan AI" dabayein — system purani calls, pending balance aur KB se ek plan banata hai.',
+            '2. Har plan item me instruction hoti hai: kya baat karni hai, kya poochhna hai.',
+            '3. "Call" dabane par instruction ke saath Samvaad se call jaati hai (display ID 8310433838).',
+            '4. Call ke baad uska data bhi wahi inbound wale flow se app me aata hai.',
+            '5. Instruction call ke dauraan bhi badal sakte hain — per-call note ke roop me save hota hai.',
+          ]),
+          _section('Knowledge base (training)', [
+            'More → KB training: call recording, PDF ya text se naye sawaal-jawab bante hain.',
+            'Naye jawab pehle DRAFT rehte hain — bina approve kiye agent unhe use nahi karta.',
+            '"Live" dabane par entry turant agent ke paas chali jaati hai.',
+          ]),
+          _section('Tabs ka matlab', [
+            'Home — aaj ke calls, enquiries aur plan ka summary.',
+            'Calls — inbound + outbound list, tap par poori detail.',
+            'Enquiries — kisan ke sawaal aur unka status.',
+            'Plan — outbound plan items.',
+            'MCP — Samvaad/rgt-mcp/DB status, Plan AI aur call list.',
+            'More — KB training, audio upload, team, app guide.',
+          ]),
+          _section('Server aur data', [
+            'Backend: Render par Python (FastAPI) — app ka saara logic yahin.',
+            'Database: Neon Postgres — calls, enquiries, plan aur KB entries.',
+            'MCP server: rgt-mcp (Render) — Samvaad ke tools aur webhook relay.',
+            'Voice: Samvaad (Sarvam) — agent Shubh, number +91 80642 69488.',
+          ]),
+          _section('RGT Group', [
+            'RGT Gola Gaddi — Telhara, Nalanda, Bihar.',
+            'Group: RGT The Smart Choice, RGT Mandi Godi, RGT Modern Hospital, RGT World School, Velvet Crown, Bhojpatra, RGT Nexus Hub, Baba Sidhhnath Mandir Foundation, RGT Memorial Foundation.',
+            'App version: 1.49.0 · build 21-12-2026',
+          ]),
+        ],
+      ),
     );
   }
 }

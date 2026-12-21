@@ -182,13 +182,28 @@ async def mcp_outbound(request: Request):
     if not phone:
         return _err("phone ya item_id chahiye")
 
-    payload = {
-        "customer_number": phone,
+    # Samvaad Instant Outbound ka asli shape (docs: /instant-outbound/create)
+    app_config = {
         "app_id": settings.samvaad_app_id,
-        "deployment_id": settings.samvaad_deployment_id,
-        "caller_id": settings.outbound_caller_id,   # display ID 8310433838
-        "instructions": instruction,
-        "metadata": {"plan_item_id": item_id, "source": "rgt-call-manager"},
+        "app_version": settings.samvaad_app_version,
+        "connection_config": {
+            "connection_id": settings.samvaad_connection_id,
+            "agent_phone_number": settings.samvaad_agent_number,
+        },
+    }
+    if instruction:
+        app_config["agent_variables"] = {"instruction": instruction}
+        app_config["app_overrides"] = {"initial_bot_message": instruction[:300]}
+
+    payload = {
+        "app_config": app_config,
+        "user_config": {"user_phone_number": phone},
+        "webhook_config": {
+            "url": settings.samvaad_webhook_url or (
+                settings.mcp_health_url.replace("/api/health", "") + "/samvaad/webhook"),
+            "metadata": {"plan_item_id": item_id, "source": "rgt-call-manager",
+                         "display_id": settings.outbound_caller_id},
+        },
     }
 
     if settings.samvaad_dry_run:
@@ -202,13 +217,14 @@ async def mcp_outbound(request: Request):
 
     code, text = _http("POST", outbound_url(), payload, headers=samvaad_headers(), timeout=25.0)
     if code not in (200, 201):
-        return _err(f"Samvaad ne {code} diya: {text[:200]}", 502)
+        return _err(f"Samvaad ne {code} diya: {text[:400]}", 502)
 
     stamp = db.now_iso()
     call_uuid = ""
     try:
         data = json.loads(text)
-        call_uuid = str(data.get("call_id") or data.get("id") or data.get("request_id") or "")
+        call_uuid = str(data.get("attempt_id") or data.get("call_id")
+                        or data.get("id") or "")
     except Exception:
         pass
 
