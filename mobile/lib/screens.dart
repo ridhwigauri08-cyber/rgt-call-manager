@@ -12,14 +12,14 @@ const _dim = Color(0xFF8FB9A3);
 
 const brands = <List<String>>[
   ['assets/brands/rgt_smart_choice.png', 'RGT The Smart Choice'],
-  ['assets/brands/rgt_mandi_godi.jpeg', 'RGT Gola Gaddi'],
+  ['assets/brands/rgt_mandi_godi.png', 'RGT Gola Gaddi'],
   ['assets/brands/rgt_nexus_hub.png', 'RGT Nexus Hub'],
   ['assets/brands/rgt_modern_hospital.png', 'RGT Modern Hospital'],
   ['assets/brands/rgt_world_school.png', 'RGT World School'],
-  ['assets/brands/velvet_crown.jpeg', 'Velvet Crown Marriage Hall'],
+  ['assets/brands/velvet_crown.png', 'Velvet Crown Marriage Hall'],
   ['assets/brands/bhojpatra_notebook.png', 'Bhojpatra Notebook'],
-  ['assets/brands/sidhnath_mandir_seva.jpeg', 'Baba Sidhhnath Mandir Foundation'],
-  ['assets/brands/sidhnath_memorial_foundation.jpeg', 'RGT Memorial Foundation'],
+  ['assets/brands/sidhnath_mandir_seva.png', 'Baba Sidhhnath Mandir Foundation'],
+  ['assets/brands/sidhnath_memorial_foundation.png', 'RGT Memorial Foundation'],
 ];
 
 Widget _pill(String text, Color color) => Container(
@@ -134,7 +134,7 @@ class _DashboardTabState extends State<DashboardTab> {
                 childAspectRatio: 1.55,
                 children: cards
                     .map((c) => _KpiCard(label: c[0], value: c[1], sub: c[2],
-                        accent: c[0] == 'Missed' ? _red : _navy))
+                        accent: c[0] == 'Missed' ? _red : _teal))
                     .toList(),
               ),
               const SizedBox(height: 18),
@@ -232,19 +232,27 @@ class _KpiCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Color(0xFFE6FFF2),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF0C2117), Color(0xFF081711)],
+          ),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Color(0x22FFFFFF)),
+          border: Border.all(color: const Color(0xFF2BFF88).withAlpha(38)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(label.toUpperCase(),
-                style: const TextStyle(fontSize: 10, color: Color(0xFF9FD3B8), letterSpacing: 0.4)),
+                style: const TextStyle(
+                    fontSize: 10, color: Color(0xFF8FB9A3), letterSpacing: 0.6,
+                    fontWeight: FontWeight.w600)),
             const SizedBox(height: 6),
-            Text(value, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: accent)),
-            Text(sub, style: const TextStyle(fontSize: 11, color: Color(0xFF9FD3B8))),
+            Text(value,
+                style: const TextStyle(
+                    fontSize: 27, fontWeight: FontWeight.w800, color: Color(0xFFE6FFF2))),
+            Text(sub, style: const TextStyle(fontSize: 11, color: Color(0xFF7FB89C))),
           ],
         ),
       );
@@ -685,7 +693,7 @@ class MoreTab extends StatelessWidget {
       VoidCallback onTap, {bool danger = false}) {
     return Card(
       child: ListTile(
-        leading: Icon(icon, color: danger ? _red : _navy),
+        leading: Icon(icon, color: danger ? _red : _teal, size: 22),
         title: Text(title, style: TextStyle(color: danger ? _red : null)),
         subtitle: Text(sub, style: const TextStyle(fontSize: 11.5)),
         trailing: const Icon(Icons.chevron_right),

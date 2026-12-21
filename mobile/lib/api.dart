@@ -159,7 +159,14 @@ class Api {
       String detail = 'Server error (${res.statusCode})';
       try {
         final body = jsonDecode(utf8.decode(res.bodyBytes));
-        if (body is Map && body['detail'] != null) detail = '${body['detail']}';
+        if (body is Map) {
+          if (body['detail'] != null) detail = '${body['detail']}';
+          if (body['error'] != null) {
+            detail = body['detail'] != null
+                ? '${body['detail']} — ${body['error']}'
+                : '${body['error']}';
+          }
+        }
       } catch (_) {}
       throw ApiException(detail);
     }
