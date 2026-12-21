@@ -76,3 +76,23 @@ Backend phir bhi Render par hi rehta hai (EXE sirf console hai, data wahi rehta 
 
 Agar company network install rokta hai, to manual:
 python.org → Python 3.12 → install karte waqt **"Add python.exe to PATH"** tick → phir `build-exe.bat`.
+
+## EXE crash ho raha hai? (diagnosis)
+
+EXE me console nahi hota, isliye error chhup jata hai. Ab log + error box dono hain:
+
+1. **Log file**: `%LOCALAPPDATA%\RGTConsole\console.log`
+   - Har startup line yahan likhi jati hai (port, static path, crash stack)
+2. **Error box**: crash par Windows ka message box khud khulta hai, usme log ka path bhi hota hai
+3. **Debug build**: `build-exe-debug.bat` chala kar `RGT-Call-Manager-Console-DEBUG.exe` banayein —
+   isme black window rehti hai aur poora traceback dikhta hai
+
+Common wajah:
+
+| Wajah | Fix |
+|---|---|
+| Port 8770 busy | app khud 8771-8782 tak try karta hai (ab automatic) |
+| Static files exe me nahi | spec me datas me `static/*` — rebuild karein |
+| uvicorn module missing | spec me `collect_submodules` — rebuild karein |
+| Antivirus ne block kiya | exe ko folder me rakhein, Windows Defender me allow karein |
+| Purani exe chal rahi | Task Manager me "RGT-Call-Manager-Console" band karein |

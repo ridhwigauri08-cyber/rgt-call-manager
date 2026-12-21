@@ -45,6 +45,44 @@ STATIC = BASE_DIR / "static"
 BACKEND = os.environ.get("RGT_BACKEND", "https://rgt-call-manager.onrender.com").rstrip("/")
 PORT = int(os.environ.get("RGT_PORT", "8770"))
 
+LOG_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "RGTConsole"
+LOG_FILE = LOG_DIR / "console.log"
+
+
+def log(msg: str) -> None:
+    """Har startup line file me — exe crash ho to wajah yahan milegi."""
+    try:
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        stamp = time.strftime("%Y-%m-%d %H:%M:%S")
+        with LOG_FILE.open("a", encoding="utf-8") as handle:
+            handle.write(f"[{stamp}] {msg}\n")
+    except Exception:
+        pass
+
+
+def fatal(message: str) -> None:
+    """Error ko screen par dikhao (exe me console nahi hota)."""
+    log("FATAL: " + message)
+    try:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(
+            0, f"{message}\n\nLog: {LOG_FILE}", "RGT Console — error", 0x10)
+    except Exception:
+        print(message)
+
+
+def free_port(start: int) -> int:
+    """8770 busy ho to agla port."""
+    for port in range(start, start + 12):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                sock.bind(("127.0.0.1", port))
+                return port
+            except OSError:
+                continue
+    return start
+
 app = FastAPI(title="RGT Call Manager Console", docs_url=None, redoc_url=None)
 
 # cookie jar: backend ka session cookie console ke paas rehta hai
@@ -245,23 +283,45 @@ app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")
 
 
 def _open_browser():
-    time.sleep(1.2)
+    time.sleep(1.5)
     try:
         webbrowser.open(f"http://127.0.0.1:{PORT}/")
     except Exception:
         pass
 
 
-if __name__ == "__main__":
-    import uvicorn
+def main() -> None:
+    global PORT
+    log(f"start: frozen={getattr(sys, 'frozen', False)} backend={BACKEND} static={STATIC}")
+
+    if not (STATIC / "index.html").exists():
+        fatal(f"UI files nahi mile: {STATIC / 'index.html'}")
+        return
+
+    try:
+        import uvicorn
+    except Exception as exc:
+        fatal(f"uvicorn load nahi hua: {exc!r}")
+        return
+
+    PORT = free_port(PORT)
+    log(f"port: {PORT}")
 
     threading.Thread(target=_open_browser, daemon=True).start()
     print(f"RGT Call Manager Console -> http://127.0.0.1:{PORT}  (backend: {BACKEND})")
-    if getattr(sys, "frozen", False):
-        # exe: window chhupi rehti hai, sirf browser dikhta hai
-        try:
-            uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="critical")
-        except Exception:
-            pass
-    else:
-        uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")
+
+    try:
+        uvicorn.run(app, host="127.0.0.1", port=PORT,
+                    log_level="warning" if not getattr(sys, "frozen", False) else "critical")
+        log("server band hua (normal)")
+    except Exception as exc:
+        fatal(f"server crash: {exc!r}")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:   # kabhi bhi chup-chaap crash na ho
+        import traceback
+        log(traceback.format_exc())
+        fatal(f"unexpected error: {exc!r}")
