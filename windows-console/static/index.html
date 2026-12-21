@@ -105,6 +105,27 @@
   .bar{height:7px;background:rgba(255,255,255,.09);border-radius:6px;overflow:hidden;margin-top:6px}
   .bar > i{display:block;height:100%;background:linear-gradient(90deg,var(--amber),var(--orange))}
   .login-hold{min-height:100vh;display:flex;align-items:center;justify-content:center}
+  /* network status light */
+  .net{display:flex;align-items:center;gap:9px;background:rgba(255,255,255,.04);
+    border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:12.5px;color:var(--dim);cursor:pointer}
+  .net:hover{border-color:rgba(255,176,32,.6)}
+  .dot{width:11px;height:11px;border-radius:50%;background:#6b7d8c;box-shadow:0 0 0 3px rgba(255,255,255,.06)}
+  .dot.green{background:var(--green);box-shadow:0 0 10px rgba(53,208,127,.8)}
+  .dot.yellow{background:var(--amber);box-shadow:0 0 10px rgba(255,176,32,.8)}
+  .dot.red{background:var(--red);box-shadow:0 0 10px rgba(255,92,92,.8)}
+  /* symmetric KPI: exactly 3 per row on wide screens */
+  .kpi{grid-template-columns:repeat(3,minmax(0,1fr))}
+  @media (max-width:1080px){.kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media (max-width:640px){.kpi{grid-template-columns:1fr}}
+  .kpi .card{min-height:112px;display:flex;flex-direction:column;justify-content:center}
+  /* brands horizontal strip */
+  .brand-strip{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 12px;scroll-behavior:smooth}
+  .brand-strip::-webkit-scrollbar{height:8px}
+  .brand-strip::-webkit-scrollbar-thumb{background:rgba(255,176,32,.45);border-radius:6px}
+  .brand-strip .brand-tile{flex:0 0 132px}
+  .strip-head{display:flex;align-items:center;gap:10px;margin:20px 0 10px}
+  .strip-head h3{margin:0}
+  .strip-head button{margin-left:auto}
 </style>
 </head>
 <body>
@@ -223,7 +244,10 @@ function loginScreen(){
           <div><h1>RGT Call Manager</h1><p>An Initiative of RGT Group Telhara</p></div>
         </div>
         <h3 style="margin-top:0">Console login</h3>
-        <p class="muted">Backend: <span id="be"></span></p>
+        <div class="net" onclick="pingStatus(true)" title="Click: dobara check karein">
+          <span class="dot" id="login-dot"></span>
+          <span id="login-net">RGT Group ke server se jud raha hai…</span>
+        </div>
         <label class="fld">Username</label><input id="u" value="admin">
         <label class="fld">Password</label><input id="p" type="password">
         <button class="btn" style="width:100%;margin-top:14px" onclick="doLogin()">Login</button>
@@ -231,7 +255,33 @@ function loginScreen(){
       </div>
     </div>
   </div>`;
-  document.getElementById('be').textContent = S.info.backend || '';
+  pingStatus();
+  if (S.netTimer) clearInterval(S.netTimer);
+  S.netTimer = setInterval(()=>pingStatus(), 12000);
+}
+
+/* network status light — /local/ping se */
+async function pingStatus(force){
+  const dot = document.getElementById('login-dot');
+  const label = document.getElementById('login-net');
+  if (!dot || !label) return;
+  if (force) { label.textContent = 'check ho raha hai…'; }
+  try{
+    const p = await api('/local/ping');
+    const level = p.level || (p.ok ? 'green' : 'red');
+    dot.className = 'dot ' + level;
+    if (p.ok && level === 'green') {
+      label.textContent = 'RGT Group ke server se jud gaya hai';
+    } else if (p.ok) {
+      label.textContent = 'RGT Group ke server se juda hai — thoda slow (' + p.ms + 'ms)';
+    } else {
+      label.textContent = 'RGT Group ke server se connection nahi hai';
+    }
+    S.net = p;
+  }catch(e){
+    if (dot) dot.className = 'dot red';
+    if (label) label.textContent = 'RGT Group ke server se connection nahi hai';
+  }
 }
 async function doLogin(){
   const u = document.getElementById('u').value.trim();
@@ -255,25 +305,28 @@ async function doLogout(){
 
 /* ============================== dashboard ============================== */
 async function renderDash(){
-  const [statsR, planR, kbR] = await Promise.all([
-    api('/api/stats').catch(()=>({})),
-    api('/api/plan').catch(()=>({count:0, items:[]})),
-    api('/api/kb').catch(()=>({count:0, entries:[]})),
-  ]);
-  const s = statsR.stats || statsR;
+  // ek hi call se saare aankde — backend aur frontend ke values match rahen
+  const data = await api('/api/stats').catch(()=>({}));
+  const st = data.stats || {};
+  const plan = data.plan || {};
+  const kbs = data.kb || {};
+  const topics = data.query_types || [];
+
   const kpis = [
-    ['Inbound calls', fmt(s.total), (s.today||0)+' aaj'],
-    ['Answer rate', (s.answer_rate||0)+'%', (s.answered||0)+' answered'],
-    ['Missed', fmt(s.missed), 'callback chahiye'],
-    ['Outbound plan', fmt(planR.count), 'pending items'],
-    ['KB entries', fmt(kbR.count), 'knowledge base'],
-    ['Callers', fmt(s.callers), 'unique numbers'],
+    ['Inbound calls', st.total ?? 0, (st.today ?? 0) + ' aaj'],
+    ['Answer rate', (st.answer_rate ?? 0) + '%', (st.answered ?? 0) + ' answered'],
+    ['Missed', st.missed ?? 0, 'callback chahiye'],
+    ['Outbound plan', plan.open ?? 0, 'pending items'],
+    ['KB entries', kbs.total ?? 0, 'knowledge base'],
+    ['Callers', st.callers ?? 0, 'unique numbers'],
   ];
-  const topics = (statsR.query_types || []).slice(0,6);
+
   document.getElementById('view').innerHTML = `
-    <div class="grid kpi">${kpis.map(([l,v,sub],i)=>`
-      <div class="card kpi ${i===1?'accent':''}">
-        <div class="label">${l}</div><div class="value">${v}</div><div class="sub">${sub}</div>
+    <div class="grid kpi">${kpis.map(([l,v,sub])=>`
+      <div class="card kpi">
+        <div class="label">${esc(l)}</div>
+        <div class="value">${esc(v)}</div>
+        <div class="sub">${esc(sub)}</div>
       </div>`).join('')}</div>
 
     <h3>Quick actions</h3>
@@ -291,19 +344,45 @@ async function renderDash(){
         <h3>Query topics</h3>
         <div class="card">
           ${topics.length ? topics.map(t=>`
-            <div style="margin-bottom:10px">
-              <div class="row"><b style="font-size:12.5px">${esc(t.label||t.key||'')}</b>
-                <span class="muted" style="margin-left:auto">${t.count||0}</span></div>
-              <div class="bar"><i style="width:${Math.min(100, (t.count||0)*10)}%"></i></div>
-            </div>`).join('') : '<span class="muted">Abhi call data nahi</span>'}
+            <div style="margin-bottom:11px">
+              <div class="row"><b style="font-size:12.5px">${esc(t.label || t.query_type || '')}</b>
+                <span class="muted" style="margin-left:auto">${t.n ?? 0} · ${t.pct ?? 0}%</span></div>
+              <div class="bar"><i style="width:${Math.min(100, t.pct ?? 0)}%"></i></div>
+            </div>`).join('') : '<span class="muted">Abhi call data nahi hai</span>'}
         </div>
       </div>
       <div>
-        <h3>RGT Group brands</h3>
-        <div class="brands">${BRANDS.map(([f,n])=>`
-          <div class="brand-tile"><img src="/static/brands/${f}" alt="${esc(n)}"><span>${esc(n)}</span></div>`).join('')}</div>
+        <h3>Server</h3>
+        <div class="card">
+          <div class="net" onclick="go('mcp')"><span class="dot ${S.net?.ok ? (S.net.level||'green') : 'red'}"></span>
+            <span>${S.net?.ok ? 'RGT Group ke server se jud gaya hai' : 'connection check karein'}</span></div>
+          <p class="mono" style="margin-top:10px">${esc(S.info.backend || '')}</p>
+          <p class="muted">Dry run: ${S.info ? '' : ''}<span id="dash-mode">—</span></p>
+        </div>
       </div>
+    </div>
+
+    <div class="strip-head">
+      <h3>RGT Group ke brands jinka enquiry system ye console handle karta hai</h3>
+      <button class="btn ghost sm" onclick="scrollBrands(-1)">‹</button>
+      <button class="btn ghost sm" onclick="scrollBrands(1)">›</button>
+    </div>
+    <div class="brand-strip" id="brand-strip">
+      ${BRANDS.map(([f,n])=>`
+        <div class="brand-tile"><img src="/static/brands/${f}" alt="${esc(n)}"
+          onerror="this.style.opacity=.25"><span>${esc(n)}</span></div>`).join('')}
     </div>`;
+
+  pingStatus();
+  api('/api/mcp/status').then(r=>{
+    const el = document.getElementById('dash-mode');
+    if (el) el.textContent = (r.dry_run ? 'haan (live call off)' : 'nahi (live calls on)');
+  }).catch(()=>{});
+}
+
+function scrollBrands(dir){
+  const strip = document.getElementById('brand-strip');
+  if (strip) strip.scrollBy({left: dir * 300, behavior:'smooth'});
 }
 
 /* ============================== calls ============================== */

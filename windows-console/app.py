@@ -208,6 +208,24 @@ def local_logout():
     return {"ok": True}
 
 
+@app.get("/local/ping")
+def local_ping():
+    """Backend reachable hai ya nahi — login screen ka status light isi se chalta hai."""
+    watch = time.time()
+    status, data, _ = backend_call("GET", "/api/health", timeout=12.0)
+    ms = int((time.time() - watch) * 1000)
+    ok = status == 200
+    return {
+        "ok": ok,
+        "status": status,
+        "ms": ms,
+        "backend": BACKEND,
+        "logged_in": cookie_count() > 0,
+        "level": "green" if ok and ms < 2500 else ("yellow" if ok else "red"),
+        "body": (data.decode("utf-8", "replace")[:200] if ok else ""),
+    }
+
+
 @app.post("/local/pick-file")
 def pick_file(mode: str = Form("any")):
     """Windows ka native file dialog (tkinter se)."""

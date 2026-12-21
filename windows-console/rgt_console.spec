@@ -22,6 +22,7 @@ a = Analysis(
         ('static/index.html', 'static'),
         ('static/logo.png', 'static'),
         ('static/icon.ico', 'static'),
+        ('static/brands', 'static/brands'),
     ],
     hiddenimports=hidden,
     hookspath=[],
