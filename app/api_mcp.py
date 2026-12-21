@@ -162,6 +162,36 @@ def mcp_plan_generate(request: Request):
 
 
 # ------------------------------------------------------------------ outbound
+GUARD_LINE = (
+    "पहले मैं आपके द्वारा दर्ज कराए गए शिकायत/क्वेरी का जवाब दे देता हूँ, "
+    "फिर मैं आपकी आगे मदद करूँगा। थोड़ा धैर्य रखें — मैं आपकी सेवा में हर पल आपके साथ हूँ।"
+)
+
+
+def build_call_instruction(plan_text: str, customer_name: str = "") -> str:
+    """Outbound call ka poora instruction — opening Samvaad ka, plan phir guard line."""
+    plan = (plan_text or "").strip()
+    lines = [
+        "CALL TYPE: outbound follow-up.",
+        "OPENING: apna set opening script hi boliye (jo Samvaad me configured hai). "
+        "Usse badlein nahi, na hi uske pehle kuch jodein.",
+    ]
+    if plan:
+        lines.append("PLAN (poora bolna hai, kram se):")
+        lines.append(plan[:1200])
+        lines.append("PLAN RULE: upar ka poora plan jaankari dene ke baad hi naya sawaal lein. "
+                     "Beech me na tokein, na topic badlein.")
+    else:
+        lines.append("PLAN: plan attach nahi hai — pehle puchhein ki kis baare me baat karni hai, "
+                     "phir jaankari dein.")
+    lines.append(f"INTERRUPT RULE: agar caller beech me koi naya sawaal poochhe to yahi bolein — "
+                 f"\"{GUARD_LINE}\" — aur plan ki baat poori karein.")
+    lines.append("AFTER PLAN: plan poori hone ke baad naya query lein aur usi hisaab se madad karein.")
+    if customer_name:
+        lines.append(f"CALLER: {customer_name} ji se baat ho rahi hai.")
+    return "\n".join(lines)
+
+
 def build_prompt(customer: dict, topic: str, kb_text: str, instruction: str = "") -> str:
     """Call se pehle ka prompt — kya bolna, kya poochhna."""
     name = (customer.get("name") or "ji").strip()
@@ -219,9 +249,11 @@ async def mcp_prompt(request: Request):
         text = instruction or analytics.query_label(topic)
         kb_text = kb.best_answer(text, topic)
 
-    prompt = build_prompt(customer, topic, kb_text, instruction)
-    return {"ok": True, "prompt": prompt, "topic": topic,
-            "customer": customer.get("name") or "", "phone": phone}
+    plan_text = build_prompt(customer, topic, kb_text, instruction)
+    prompt = build_call_instruction(plan_text, customer.get("name") or "")
+    return {"ok": True, "prompt": prompt, "plan": plan_text, "topic": topic,
+            "customer": customer.get("name") or "", "phone": phone,
+            "guard_line": GUARD_LINE}
 
 
 @router.post("/api/mcp/lead-from-call/{call_id}")
@@ -266,17 +298,22 @@ async def mcp_outbound(request: Request):
             "agent_phone_number": settings.samvaad_agent_number,
         },
     }
-    if not instruction and item_id:
+    plan_text = ""
+    customer_name = ""
+    if item_id:
         item = outbound.get_item(int(item_id)) or {}
-        instruction = (item.get("answer_text") or "").strip()
-    if not instruction:
-        instruction = build_prompt(
-            {"name": "", "outstanding": 0}, "general",
+        plan_text = (item.get("answer_text") or "").strip()
+        customer_name = (item.get("customer_name") or item.get("name") or "").strip()
+    if instruction:
+        plan_text = (plan_text + "\n" + instruction).strip() if plan_text else instruction
+    if not plan_text:
+        plan_text = build_prompt(
+            {"name": customer_name, "outstanding": 0}, "general",
             kb.best_answer("mandi", "general"))
-        instruction = "Call plan attached nahi tha — " + instruction
 
-    app_config["agent_variables"] = {"instruction": instruction}
-    app_config["app_overrides"] = {"initial_bot_message": instruction[:300]}
+    # opening script Samvaad ka hi rahega — isliye initial_bot_message override nahi
+    instruction = build_call_instruction(plan_text, customer_name)
+    app_config["agent_variables"] = {"instruction": instruction, "call_plan": plan_text[:1200]}
 
     def e164(value: str) -> str:
         d = digits(value)
