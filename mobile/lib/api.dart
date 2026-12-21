@@ -262,6 +262,27 @@ class Api {
       _postJson('/api/mcp/instruction',
           {'call_id': callId, 'instruction': instruction});
 
+  // --------------------------------------------------------- KB training
+  Future<List<dynamic>> kbDrafts() async {
+    final data = await _get('/api/kb/drafts');
+    return (data['items'] as List?) ?? [];
+  }
+
+  Future<Map<String, dynamic>> approveDraft(int id) =>
+      _postJson('/api/kb/drafts/$id/approve', {});
+
+  Future<Map<String, dynamic>> rejectDraft(int id) =>
+      _postJson('/api/kb/drafts/$id/reject', {});
+
+  Future<Map<String, dynamic>> trainText(String text, {String title = ''}) =>
+      _postJson('/api/kb/train/text', {'text': text, 'title': title});
+
+  Future<Map<String, dynamic>> trainPdf(String path) =>
+      _postFile('/api/kb/train/pdf', path, {'title': path.split('/').last});
+
+  Future<Map<String, dynamic>> trainCall(int callId) =>
+      _postJson('/api/kb/train/call', {'call_id': callId});
+
   Future<void> answerEnquiry(int id, String answer) async {
     await _postForm('/api/enquiries/$id/answer', {'answer': answer});
   }

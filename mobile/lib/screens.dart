@@ -637,6 +637,8 @@ class MoreTab extends StatelessWidget {
         const SizedBox(height: 8),
         _tile(context, Icons.menu_book, 'Knowledge Base', 'Jawab add / update / upload karein',
             () => Navigator.push(context, MaterialPageRoute(builder: (_) => KbPage(api: api)))),
+        _tile(context, Icons.school, 'KB training (drafts)', 'PDF / text / recording se naye jawab',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => KbTrainPage(api: api)))),
         _tile(context, Icons.mic, 'Call audio upload', 'Recording se transcript + suggestion',
             () => Navigator.push(context, MaterialPageRoute(builder: (_) => AudioPage(api: api)))),
         _tile(context, Icons.people, 'Team (admin + executive)', isAdmin ? 'User add / password badlein' : 'Sirf admin',
@@ -1434,6 +1436,203 @@ class _McpTabState extends State<McpTab> {
                 trailing: Text('${call['duration'] ?? 0}s', style: const TextStyle(fontSize: 11)),
               );
             }),
+        ],
+      ),
+    );
+  }
+}
+
+// --------------------------------------------------------- KB training page
+class KbTrainPage extends StatefulWidget {
+  const KbTrainPage({super.key, required this.api});
+  final Api api;
+
+  @override
+  State<KbTrainPage> createState() => _KbTrainPageState();
+}
+
+class _KbTrainPageState extends State<KbTrainPage> {
+  bool _busy = true;
+  List<dynamic> _drafts = [];
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _busy = true);
+    try {
+      final items = await widget.api.kbDrafts();
+      if (!mounted) return;
+      setState(() {
+        _drafts = items;
+        _error = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  void _toast(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _uploadPdf() async {
+    try {
+      final path = await widget.api.pickFile('application/pdf');
+      if (path == null) return;
+      setState(() => _busy = true);
+      final res = await widget.api.trainPdf(path);
+      _toast('${res['drafts'] ?? 0} draft bane${res['note'] != null && '${res['note']}'.isNotEmpty ? ' · ${res['note']}' : ''}');
+      await _load();
+    } catch (e) {
+      _toast('PDF fail: $e');
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _pasteText() async {
+    final controller = TextEditingController();
+    final text = await showDialog<String>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Text / transcript se training'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: TextField(
+            controller: controller,
+            maxLines: 8,
+            decoration: const InputDecoration(
+              hintText: 'user: ...\nagent: ...',
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('Drafts banao'),
+          ),
+        ],
+      ),
+    );
+    if (text == null || text.trim().length < 20) return;
+    try {
+      setState(() => _busy = true);
+      final res = await widget.api.trainText(text);
+      _toast('${res['drafts'] ?? 0} draft bane');
+      await _load();
+    } catch (e) {
+      _toast('Text fail: $e');
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _act(dynamic draft, bool approve) async {
+    final id = draft['id'] is int ? draft['id'] as int : int.tryParse('${draft['id']}') ?? 0;
+    try {
+      if (approve) {
+        await widget.api.approveDraft(id);
+      } else {
+        await widget.api.rejectDraft(id);
+      }
+      _toast(approve ? 'Live ho gaya' : 'Hata diya');
+      await _load();
+    } catch (e) {
+      _toast('Fail: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('KB training')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _busy ? null : _uploadPdf,
+                    icon: const Icon(Icons.upload_file, size: 18),
+                    label: const Text('PDF'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _busy ? null : _pasteText,
+                    icon: const Icon(Icons.notes, size: 18),
+                    label: const Text('Text'),
+                  ),
+                ),
+                IconButton(onPressed: _busy ? null : _load, icon: const Icon(Icons.refresh)),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                Text('${_drafts.length} draft pending',
+                    style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                const Spacer(),
+                if (_busy) const SizedBox(height: 14, width: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+              ],
+            ),
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text('Error: $_error', style: const TextStyle(color: Color(0xFFC0392B), fontSize: 12)),
+            ),
+          Expanded(
+            child: _drafts.isEmpty && !_busy
+                ? const Center(child: Text('Koi draft nahi — PDF ya text se training chalayein.',
+                    style: TextStyle(fontSize: 12)))
+                : ListView.builder(
+                    padding: const EdgeInsets.all(12),
+                    itemCount: _drafts.length,
+                    itemBuilder: (context, i) {
+                      final d = _drafts[i];
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        child: Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('${d['category'] ?? ''}'.toUpperCase(),
+                                  style: const TextStyle(fontSize: 10, color: Colors.black45)),
+                              const SizedBox(height: 4),
+                              Text('${d['question'] ?? ''}',
+                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                              const SizedBox(height: 4),
+                              Text('${d['answer'] ?? ''}', style: const TextStyle(fontSize: 12)),
+                              const SizedBox(height: 6),
+                              Row(
+                                children: [
+                                  Text('${d['tags'] ?? ''} · ${d['created_at'] ?? ''}',
+                                      style: const TextStyle(fontSize: 10, color: Colors.black45)),
+                                  const Spacer(),
+                                  TextButton(onPressed: () => _act(d, false), child: const Text('Hatao')),
+                                  FilledButton(onPressed: () => _act(d, true), child: const Text('Live')),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
         ],
       ),
     );
