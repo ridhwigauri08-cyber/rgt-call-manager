@@ -22,7 +22,7 @@ import urllib.request
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from . import auth, db, outbound
+from . import auth, db, outbound, outbound_ai
 from .config import digits, settings
 
 router = APIRouter()
@@ -121,6 +121,24 @@ def mcp_plan(request: Request, status: str = "", limit: int = 100):
         return _err("login chahiye", 401)
     items = outbound.list_items(status=status, limit=min(limit, 300))
     return {"ok": True, "items": items, "count": len(items)}
+
+
+@router.post("/api/mcp/plan/ai")
+async def mcp_plan_ai(request: Request):
+    """rgt-mcp tools + KB se instruction wala plan banao."""
+    try:
+        _session(request)
+    except PermissionError:
+        return _err("login chahiye", 401)
+    body = {}
+    try:
+        body = await request.json()
+    except Exception:
+        pass
+    limit = int(body.get("limit") or 25)
+    use_mcp = body.get("use_mcp", True)
+    result = outbound_ai.generate(limit=min(max(limit, 1), 100), use_mcp=bool(use_mcp))
+    return {"ok": True, **result}
 
 
 @router.post("/api/mcp/plan/generate")
