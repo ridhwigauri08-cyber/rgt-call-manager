@@ -15,7 +15,10 @@ Security:
 """
 from __future__ import annotations
 
+import json
 import os
+import urllib.error
+import urllib.request
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
@@ -28,6 +31,8 @@ from starlette.routing import Mount, Route
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
 MCP_TOKEN = os.environ.get("MCP_TOKEN", "")
+CALL_MANAGER_URL = os.environ.get("CALL_MANAGER_URL", "").rstrip("/")
+CALL_MANAGER_TOKEN = os.environ.get("CALL_MANAGER_TOKEN", "")
 MCP_PATH = os.environ.get("MCP_PATH", "/mcp")
 
 # Sarvam (aur koi bhi remote client) apne Host header ke saath aata hai — Render ka
@@ -385,6 +390,49 @@ class TokenGuard:
         await self.app(scope, receive, send)
 
 
+async def samvaad_health(request):
+    return JSONResponse({
+        "status": "ok",
+        "relay": "samvaad -> rgt-mcp -> call-manager",
+        "call_manager": CALL_MANAGER_URL or None,
+        "token_set": bool(CALL_MANAGER_TOKEN),
+    })
+
+
+async def samvaad_webhook(request):
+    """Samvaad ka call webhook — data call manager ko forward hota hai.
+
+    Samvaad me webhook URL: https://rgt-mcp.onrender.com/samvaad/webhook?token=<MCP_TOKEN>
+    """
+    try:
+        payload = await request.json()
+    except Exception:
+        return JSONResponse({"ok": False, "error": "JSON body chahiye"}, status_code=400)
+
+    if not CALL_MANAGER_URL:
+        return JSONResponse({"ok": False, "error": "CALL_MANAGER_URL set nahi hai"}, status_code=503)
+
+    url = CALL_MANAGER_URL + "/voice/sarvam"
+    if CALL_MANAGER_TOKEN:
+        url += "?token=" + CALL_MANAGER_TOKEN
+
+    body = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(url, data=body, method="POST")
+    req.add_header("Content-Type", "application/json")
+    if CALL_MANAGER_TOKEN:
+        req.add_header("X-Sync-Token", CALL_MANAGER_TOKEN)
+    try:
+        with urllib.request.urlopen(req, timeout=20) as response:
+            text = response.read().decode("utf-8", "replace")
+            return JSONResponse({"ok": True, "forwarded": True,
+                                 "call_manager": json.loads(text) if text else {}})
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace")[:300]
+        return JSONResponse({"ok": False, "status": exc.code, "detail": detail}, status_code=502)
+    except Exception as exc:
+        return JSONResponse({"ok": False, "error": repr(exc)[:200]}, status_code=502)
+
+
 async def health(request):
     return JSONResponse({
         "status": "ok",
@@ -393,8 +441,10 @@ async def health(request):
         "auth": bool(MCP_TOKEN),
         "auth_modes": ["Authorization: Bearer", "X-API-Key", "?token="],
         "database": bool(DATABASE_URL),
-        "tools": ["plot_rate", "available_plots", "office_info",
-                  "customer_balance", "customer_history", "save_query"],
+        "tools": ["get_rate", "list_crops", "get_info", "get_farmer", "save_lead",
+                  "save_query", "save_farmer", "geocode_village",
+                  "get_weather_forecast", "receipt_status", "account_info", "lookup_account"],
+        "samvaad_relay": bool(CALL_MANAGER_URL),
     })
 
 
@@ -406,7 +456,12 @@ async def _lifespan(app):
 
 
 app = TokenGuard(Starlette(
-    routes=[Route("/api/health", health), Mount("/", app=_inner)],
+    routes=[
+        Route("/api/health", health),
+        Route("/samvaad/health", samvaad_health),
+        Route("/samvaad/webhook", samvaad_webhook, methods=["POST"]),
+        Mount("/", app=_inner),
+    ],
     lifespan=_lifespan,
 ))
 
