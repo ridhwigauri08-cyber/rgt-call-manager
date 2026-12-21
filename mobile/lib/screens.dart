@@ -1247,3 +1247,195 @@ class ResetPage extends StatelessWidget {
     );
   }
 }
+
+// ------------------------------------------------------------------- MCP tab
+class McpTab extends StatefulWidget {
+  const McpTab({super.key, required this.api});
+  final Api api;
+
+  @override
+  State<McpTab> createState() => _McpTabState();
+}
+
+class _McpTabState extends State<McpTab> {
+  bool _busy = true;
+  Map<String, dynamic> _status = {};
+  List<dynamic> _plan = [];
+  List<dynamic> _calls = [];
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final status = await widget.api.mcpStatus();
+      final plan = await widget.api.mcpPlan();
+      final calls = await widget.api.mcpCalls();
+      if (!mounted) return;
+      setState(() {
+        _status = status;
+        _plan = plan;
+        _calls = calls;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _call(dynamic item) async {
+    final controller = TextEditingController();
+    final instruction = await showDialog<String>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Call + instruction'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('${item['name'] ?? ''} · ${item['phone'] ?? ''}',
+                style: const TextStyle(fontSize: 12)),
+            const SizedBox(height: 10),
+            TextField(
+              controller: controller,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Within-call instruction',
+                hintText: 'jaise: rate poochho, deposit ka option batao',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('Call karo'),
+          ),
+        ],
+      ),
+    );
+    if (instruction == null) return;
+    try {
+      final res = await widget.api.mcpOutbound(
+        itemId: item['id'] is int ? item['id'] : int.tryParse('${item['id']}'),
+        instruction: instruction,
+      );
+      if (!mounted) return;
+      final dry = res['dry_run'] == true;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(dry
+            ? 'Dry run: payload ready (${res['payload']?['caller_id'] ?? ''}). SAMVAAD_DRY_RUN=false karke live jayegi.'
+            : 'Call shuru: ${res['call_uuid'] ?? res['call_id'] ?? ''}'),
+      ));
+      _load();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Call fail: $e')));
+    }
+  }
+
+  Widget _chip(String label, bool ok, String detail) {
+    final color = ok ? const Color(0xFF1F8A55) : const Color(0xFFC0392B);
+    return Container(
+      margin: const EdgeInsets.only(right: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withAlpha(20),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withAlpha(90)),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 6),
+        Text('$label ${detail.isEmpty ? '' : detail}',
+            style: TextStyle(fontSize: 11, color: color)),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final samvaad = (_status['samvaad'] ?? {}) as Map<String, dynamic>;
+    final mcp = (_status['mcp'] ?? {}) as Map<String, dynamic>;
+    final db = (_status['database'] ?? {}) as Map<String, dynamic>;
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(14),
+        children: [
+          Wrap(children: [
+            _chip('Samvaad', samvaad['reachable'] == true, '${samvaad['agents'] ?? 0} agent'),
+            _chip('rgt-mcp', mcp['reachable'] == true, ''),
+            _chip('DB', db['ok'] == true, '${db['calls'] ?? 0} calls'),
+          ]),
+          const SizedBox(height: 6),
+          Text('Display ID: ${_status['caller_id'] ?? '—'}${_status['dry_run'] == true ? ' · dry run' : ''}',
+              style: const TextStyle(fontSize: 11, color: Colors.black54)),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text('Error: $_error', style: const TextStyle(color: Color(0xFFC0392B), fontSize: 12)),
+          ],
+          const SizedBox(height: 14),
+          Row(children: [
+            const Expanded(child: Text('Outbound plan', style: TextStyle(fontWeight: FontWeight.w700))),
+            Text('${_plan.length}', style: const TextStyle(fontSize: 12)),
+          ]),
+          const SizedBox(height: 6),
+          if (_plan.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text('Plan khaali hai — dashboard se generate karein.', style: TextStyle(fontSize: 12)),
+            )
+          else
+            ..._plan.take(30).map((item) => Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    dense: true,
+                    title: Text('${item['name'] ?? item['phone'] ?? ''}',
+                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                    subtitle: Text('${item['phone'] ?? ''} · ${item['status'] ?? ''} · ${item['query_type'] ?? ''}',
+                        style: const TextStyle(fontSize: 11)),
+                    trailing: FilledButton(
+                      onPressed: _busy ? null : () => _call(item),
+                      child: const Text('Call'),
+                    ),
+                  ),
+                )),
+          const SizedBox(height: 14),
+          Row(children: [
+            const Expanded(child: Text('Calls (inbound + outbound)', style: TextStyle(fontWeight: FontWeight.w700))),
+            IconButton(onPressed: _busy ? null : _load, icon: const Icon(Icons.refresh, size: 18)),
+          ]),
+          if (_calls.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text('Abhi koi call nahi.', style: TextStyle(fontSize: 12)),
+            )
+          else
+            ..._calls.take(30).map((call) {
+              final out = '${call['direction']}' == 'outbound';
+              return ListTile(
+                dense: true,
+                leading: Icon(out ? Icons.call_made : Icons.call_received,
+                    size: 18, color: out ? const Color(0xFF12796B) : const Color(0xFFD98A1F)),
+                title: Text('${out ? call['to_number'] : call['from_number'] ?? ''}',
+                    style: const TextStyle(fontSize: 13)),
+                subtitle: Text('${out ? 'Outbound' : 'Inbound'} · ${call['status'] ?? ''} · ${call['started_at'] ?? ''}',
+                    style: const TextStyle(fontSize: 11)),
+                trailing: Text('${call['duration'] ?? 0}s', style: const TextStyle(fontSize: 11)),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+}

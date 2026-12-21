@@ -19,7 +19,7 @@ from fastapi.responses import (HTMLResponse, JSONResponse, PlainTextResponse,
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import analytics, api_admin, auth, db, kb, outbound, sync, vobiz
+from . import analytics, api_admin, api_mcp, auth, db, kb, outbound, sync, vobiz
 from .config import BASE_DIR, digits, fmt_phone, settings
 
 BUILD = "2026-12-20 · v2.1.0"
@@ -36,6 +36,7 @@ app = FastAPI(title="RGT Gola Gaddi Call Manager", lifespan=lifespan,
               docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory=str(APP_DIR / "static")), name="static")
 app.include_router(api_admin.router)
+app.include_router(api_mcp.router)
 templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 templates.env.globals.update(
     fmt_phone=fmt_phone,

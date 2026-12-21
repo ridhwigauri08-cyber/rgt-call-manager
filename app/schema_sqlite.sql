@@ -193,3 +193,12 @@ CREATE TABLE IF NOT EXISTS connectors (
     last_sync_at TEXT,
     last_error   TEXT
 );
+
+CREATE TABLE IF NOT EXISTS call_instructions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    call_id INTEGER NOT NULL UNIQUE,
+    plan_item_id INTEGER,
+    instruction TEXT NOT NULL,
+    created_at TEXT,
+    updated_at TEXT
+);

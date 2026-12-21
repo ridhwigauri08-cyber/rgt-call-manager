@@ -167,6 +167,16 @@ class Api {
     return _decode(res);
   }
 
+  Future<Map<String, dynamic>> _postJson(
+      String path, Map<String, dynamic> body) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl$path'),
+      headers: {..._headers(), 'Content-Type': 'application/json'},
+      body: jsonEncode(body),
+    );
+    return _decode(res);
+  }
+
   Future<Map<String, dynamic>> _patchForm(
       String path, Map<String, String> body) async {
     final res = await http.patch(
@@ -223,6 +233,34 @@ class Api {
   }
 
   Future<Map<String, dynamic>> enquiryDetail(int id) => _get('/api/enquiries/$id');
+
+  // ------------------------------------------------------- MCP bridge (Samvaad)
+  Future<Map<String, dynamic>> mcpStatus() => _get('/api/mcp/status');
+
+  Future<List<dynamic>> mcpPlan() async {
+    final data = await _get('/api/mcp/plan');
+    return (data['items'] as List?) ?? [];
+  }
+
+  Future<Map<String, dynamic>> mcpOutbound({
+    int? itemId,
+    String phone = '',
+    String instruction = '',
+  }) =>
+      _postJson('/api/mcp/outbound', {
+        if (itemId != null) 'item_id': itemId,
+        if (phone.isNotEmpty) 'phone': phone,
+        'instruction': instruction,
+      });
+
+  Future<List<dynamic>> mcpCalls() async {
+    final data = await _get('/api/mcp/calls');
+    return (data['items'] as List?) ?? [];
+  }
+
+  Future<Map<String, dynamic>> saveInstruction(int callId, String instruction) =>
+      _postJson('/api/mcp/instruction',
+          {'call_id': callId, 'instruction': instruction});
 
   Future<void> answerEnquiry(int id, String answer) async {
     await _postForm('/api/enquiries/$id/answer', {'answer': answer});

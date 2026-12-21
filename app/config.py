@@ -139,6 +139,17 @@ class Settings:
         # Optional: Sarvam API key for transcript summarisation (rule based fallback)
         self.sarvam_api_key = _env("SARVAM_API_KEY", "")
 
+        # Samvaad (Sarvam Voice Agents) — outbound call + agent info
+        self.samvaad_api_key = _env("SAMVAAD_API_KEY", "") or _env("SARVAM_API_KEY", "")
+        self.samvaad_org_id = _env("SAMVAAD_ORG_ID", "01a16eb7-a899-74a8-b5c7-6b5aee19abb4")
+        self.samvaad_workspace_id = _env("SAMVAAD_WORKSPACE_ID", "01a16eb7-a8ae-7ddb-9246-e461ee4db2f5")
+        self.samvaad_app_id = _env("SAMVAAD_APP_ID", "Conversatio-3f2401da-4b9e")
+        self.samvaad_deployment_id = _env("SAMVAAD_DEPLOYMENT_ID", "RGT-Gola-Ga-3916e00f-1d1c")
+        self.samvaad_outbound_path = _env("SAMVAAD_OUTBOUND_PATH",
+                                          "/api/outbounds/v1/orgs/{org}/workspaces/{ws}/outbound-calls")
+        self.samvaad_dry_run = _bool("SAMVAAD_DRY_RUN", True)
+        self.mcp_health_url = _env("MCP_HEALTH_URL", "https://rgt-mcp.onrender.com/api/health")
+
     @property
     def vobiz_configured(self) -> bool:
         return bool(self.vobiz_auth_id and self.vobiz_auth_token)

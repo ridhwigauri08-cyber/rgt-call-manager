@@ -336,12 +336,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const titles = ['Dashboard', 'Call records', 'Enquiries', 'Outbound plan', 'More'];
+    const titles = ['Dashboard', 'Call records', 'Enquiries', 'Outbound plan', 'MCP', 'More'];
     final pages = [
       DashboardTab(api: widget.api),
       CallsTab(api: widget.api),
       EnquiriesTab(api: widget.api),
       PlanTab(api: widget.api),
+      McpTab(api: widget.api),
       MoreTab(api: widget.api, role: _role, username: _user),
     ];
 
@@ -383,6 +384,7 @@ class _HomeScreenState extends State<HomeScreen> {
           NavigationDestination(icon: Icon(Icons.call_outlined), selectedIcon: Icon(Icons.call), label: 'Calls'),
           NavigationDestination(icon: Icon(Icons.inbox_outlined), selectedIcon: Icon(Icons.inbox), label: 'Enquiries'),
           NavigationDestination(icon: Icon(Icons.list_alt_outlined), selectedIcon: Icon(Icons.list_alt), label: 'Plan'),
+          NavigationDestination(icon: Icon(Icons.hub_outlined), selectedIcon: Icon(Icons.hub), label: 'MCP'),
           NavigationDestination(icon: Icon(Icons.more_horiz), label: 'More'),
         ],
       ),
