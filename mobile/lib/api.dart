@@ -59,19 +59,36 @@ class Api {
 
   /// Server zinda hai ya nahi + kitna slow — login screen ka status dot.
   Future<Map<String, dynamic>> healthProbe() async {
+    final first = await _probe(baseUrl);
+    if (first['ok'] == true) return first;
+
+    // override (purana/galat URL) fail ho to baked URL par wapas aao —
+    // user ko dobara URL bharne ki zaroorat nahi padegi.
+    if (overrideBase != null && overrideBase!.isNotEmpty) {
+      final baked = await _probe(bakedBase);
+      if (baked['ok'] == true) {
+        overrideBase = null;
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.remove(_kOverride);
+        } catch (_) {}
+        return baked;
+      }
+    }
+    return first;
+  }
+
+  Future<Map<String, dynamic>> _probe(String base) async {
     final watch = Stopwatch()..start();
     try {
       final res = await http
-          .get(Uri.parse('$baseUrl/api/health'))
+          .get(Uri.parse('$base/api/health'))
           .timeout(const Duration(seconds: 10));
       watch.stop();
-      return {
-        'ok': res.statusCode == 200,
-        'ms': watch.elapsedMilliseconds,
-      };
+      return {'ok': res.statusCode == 200, 'ms': watch.elapsedMilliseconds, 'base': base};
     } catch (e) {
       watch.stop();
-      return {'ok': false, 'ms': watch.elapsedMilliseconds, 'error': '$e'};
+      return {'ok': false, 'ms': watch.elapsedMilliseconds, 'error': '$e', 'base': base};
     }
   }
 
