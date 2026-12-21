@@ -47,6 +47,55 @@ const INTENTS: Record<string, string[]> = {
   account: ["account", "khata", "balance", "खाता", "बकाया"],
 };
 
+// yeh entries tool ke liye prompt hain, customer ke jawab nahi — inhe skip karo
+const META_QUESTIONS = [
+  "rate kaise pata chalega",
+  "kaunsi faslon ka rate hai",
+  "rate kis hisaab se lagta hai",
+];
+
+// crop ke naam (Hinglish + Devanagari) -> Lambda ka crop value
+const CROPS: Record<string, string[]> = {
+  gehun: ["gehu", "gehun", "gehun", "गेहूं", "गेहू", "wheat"],
+  dhan: ["dhan", "dhaan", "धान", "paddy", "mansuri", "मंसूरी", "rupali", "रुपाली",
+         "sonam", "सोनम", "mota dhan", "mota dhaan", "mahin", "हाइब्रिड"],
+  makka: ["makka", "मक्का", "maize", "corn"],
+  arhar: ["arhar", "अरहर", "tur", "toor"],
+  chana: ["chana", "चना", "gram"],
+  sarso: ["sarso", "सरसों", "mustard"],
+};
+
+function cropOf(text: string): string {
+  const hay = (text || "").toLowerCase();
+  for (const [crop, words] of Object.entries(CROPS)) {
+    if (words.some((w) => hay.includes(w))) return crop;
+  }
+  return "";
+}
+
+// Lambda ka live mandi rate
+async function fetchRate(crop: string): Promise<string> {
+  const base = (process.env.LAMBDA_BASE_URL || "").replace(/\/$/, "");
+  if (!base || !crop) return "";
+  const url = `${base}/voice/rate?crop=${encodeURIComponent(crop)}`;
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (process.env.VOICE_API_KEY) headers["X-API-Key"] = process.env.VOICE_API_KEY;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    const res = await fetch(url, { headers, signal: controller.signal });
+    clearTimeout(timer);
+    if (!res.ok) return "";
+    const data: any = await res.json();
+    const line =
+      data?.line || data?.speak || data?.answer ||
+      (data?.rate ? `${crop}: ₹${data.rate}/quintal` : "");
+    return typeof line === "string" ? line.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
 function intentOf(text: string): string {
   const hay = (text || "").toLowerCase();
   for (const [category, words] of Object.entries(INTENTS)) {
@@ -103,8 +152,11 @@ async function rank(question: string) {
 
   const wanted = tokens(question);
   const intent = intentOf(question);
+  const usable = rows.filter(
+    (row) => !META_QUESTIONS.includes((row.question ?? "").toLowerCase().trim()),
+  );
 
-  const scored = rows
+  const scored = usable
     .map((row) => {
       const qTokens = tokens(row.question ?? "");
       const aTokens = tokens(row.answer ?? "");
@@ -183,6 +235,27 @@ export default {
     const top = Math.min(Math.max(Number(body?.top ?? 3), 1), 5);
 
     try {
+      // rate poochha ho (ya sirf crop ka naam) to Lambda se live rate lo
+      const crop = cropOf(question);
+      const priceAsk = crop && (intentOf(question) === "price" || tokens(question).size <= 2);
+      if (priceAsk) {
+        const live = await fetchRate(crop);
+        if (live) {
+          return json({
+            answered: true, answer: live, source: "lambda_rate",
+            category: "price", intent: "price", score: 100,
+            alternatives: [], enquiry_id: null,
+          });
+        }
+        // rate service na mile to galat definition na dein — saaf batao
+        const enquiryId = phone ? await logEnquiry(question, phone) : null;
+        return json({
+          answered: false, answer: "", source: "", category: "price",
+          intent: "price", score: 0, alternatives: [], enquiry_id: enquiryId,
+          note: "rate_service_unavailable",
+        });
+      }
+
       const matches = await rank(question);
       if (matches.length === 0) {
         const enquiryId = await logEnquiry(question, phone);

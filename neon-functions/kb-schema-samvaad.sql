@@ -147,6 +147,11 @@ VALUES
  'Aapka sawaal darj ho jata hai — team 24 ghante me call karke jawab deti hai.',
  'Team 24 ghante me call karegi.', 'query,sawaal,followup', 10, 1, now(), now());
 
+-- tool ke liye prompt wali entries customer ke jawab nahi hain — band kar do
+UPDATE kb_entries SET active = 0, updated_at = now()
+WHERE question IN ('rate kaise pata chalega', 'kaunsi faslon ka rate hai',
+                   'rate kis hisaab se lagta hai');
+
 -- ---------------------------------------------------------------- 3. check
 SELECT t.tool_name, t.category, COUNT(k.id) AS entries
 FROM kb_tools t
