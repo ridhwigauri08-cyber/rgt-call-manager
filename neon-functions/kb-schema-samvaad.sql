@@ -87,16 +87,16 @@ VALUES
 
 -- ============================ get_rate / list_crops ======================
 ('samvaad', 'price', 'get_rate', 'rate kaise pata chalega',
- 'Crop ka naam batayein — aaj ka mandi rate, min-max aur ek line ka bhav main bata dunga. Variety bhi bata sakte hain, jaise मंसूरी या रुपाली धान.',
- 'Crop ka naam batayein, aaj ka rate bata dunga.', 'rate,bhav,mandi,crop', 10, 1, now(), now()),
+ 'Crop ka naam batayein — गेहूं, धान (महीन, मंसूरी, मोटा धान, हाइब्रिड धान, रुपाली धान, सोनम धान), मक्का या अरहर. Aaj ka mandi rate, min-max aur ek line ka bhav main bata dunga.',
+ 'Crop ka naam batayein, aaj ka rate bata dunga.', 'rate,bhav,mandi,crop,गेहूं,धान,मक्का,अरहर,मंसूरी,रुपाली,सोनम,महीन,हाइब्रिड', 10, 1, now(), now()),
 
 ('samvaad', 'price', 'get_rate', 'rate kis hisaab se lagta hai',
  'Rate fasal ki quality, nami aur mandi ki aavak par depend karta hai. Saaf aur sookha maal par sabse achha rate milta hai.',
  'Quality aur nami par rate depend karta hai.', 'rate,quality,nami', 9, 1, now(), now()),
 
 ('samvaad', 'availability', 'list_crops', 'kaunsi faslon ka rate hai',
- 'Gehun, dhan (mahin, mansuri, mota, hybrid, rupali, sonam), makka aur arhar — in sabka rate system me hai. Aapki fasal kaunsi hai?',
- 'Gehun, dhan, makka, arhar — sab available.', 'crop,fasal,list', 10, 1, now(), now()),
+ 'गेहूं, धान (महीन, मंसूरी, मोटा धान, हाइब्रिड धान, रुपाली धान, सोनम धान), मक्का और अरहर — in sabka rate system me hai. Aapki fasal kaunsi hai?',
+ 'गेहूं, धान, मक्का, अरहर — sab available.', 'crop,fasal,list,गेहूं,धान,मक्का,अरहर,मंसूरी,रुपाली,सोनम,महीन,हाइब्रिड,मोटा धान', 10, 1, now(), now()),
 
 -- ============================ receipt / account ==========================
 ('samvaad', 'receipt', 'receipt_status', 'rasid ka status kaise dekhein',
