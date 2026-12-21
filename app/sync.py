@@ -415,14 +415,28 @@ def set_answer(enquiry_id: int, answer: str, by: str = "shubh",
 # reporting
 # --------------------------------------------------------------------------
 
-def list_enquiries(status: str = "", limit: int = 200) -> list[dict]:
-    sql = "SELECT * FROM enquiries"
-    params: tuple = ()
+CALL_SOURCES = ("sarvam_call", "vobiz", "call", "voice")
+
+
+def list_enquiries(status: str = "", limit: int = 200, group: str = "") -> list[dict]:
+    """group: 'app' = kisaan/admin/khatabook se aayi, 'call' = call se aayi, '' = sab."""
+    where, params = [], []
     if status:
-        sql += " WHERE status = ?"
-        params = (status,)
+        where.append("status = ?")
+        params.append(status)
+    if group == "call":
+        marks = ",".join("?" for _ in CALL_SOURCES)
+        where.append(f"COALESCE(source,'') IN ({marks})")
+        params.extend(CALL_SOURCES)
+    elif group == "app":
+        marks = ",".join("?" for _ in CALL_SOURCES)
+        where.append(f"COALESCE(source,'') NOT IN ({marks})")
+        params.extend(CALL_SOURCES)
+    sql = "SELECT * FROM enquiries"
+    if where:
+        sql += " WHERE " + " AND ".join(where)
     sql += " ORDER BY CASE status WHEN 'open' THEN 0 ELSE 1 END, created_at DESC LIMIT ?"
-    return db.q(sql, params + (limit,))
+    return db.q(sql, tuple(params) + (limit,))
 
 
 def stats() -> dict:

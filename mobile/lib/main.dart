@@ -16,7 +16,7 @@ const kBrandAmber = Color(0xFFFFB020);    // yellow-amber
 const kBrandTeal = Color(0xFF2E86C1);     // blue feel
 const kGreen = Color(0xFF35D07F);
 const kRed = Color(0xFFFF5C5C);
-const kTextDim = Color(0xFFB9CBDA);
+const kTextDim = Color(0xFFD3E2EE);
 
 /// Logo — asset na mile to RGT monogram dikhta hai (kabhi khaali nahi).
 class RgtLogo extends StatelessWidget {
@@ -75,11 +75,11 @@ class RgtApp extends StatelessWidget {
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
-            side: BorderSide(color: kNeon.withAlpha(28)),
+            side: BorderSide(color: kNeon.withAlpha(70)),
           ),
         ),
         appBarTheme: const AppBarTheme(
-          backgroundColor: kMatrixBg,
+          backgroundColor: Color(0xFF0D1F2E),
           foregroundColor: Color(0xFFFFFFFF),
           centerTitle: false,
           elevation: 0,
@@ -97,6 +97,8 @@ class RgtApp extends StatelessWidget {
         dividerTheme: DividerThemeData(color: kNeon.withAlpha(20)),
         textTheme: const TextTheme(
           bodyMedium: TextStyle(color: Color(0xFFFFFFFF)),
+          bodyLarge: TextStyle(color: Color(0xFFFFFFFF)),
+          titleMedium: TextStyle(color: Color(0xFFFFFFFF)),
           bodySmall: TextStyle(color: kTextDim),
         ),
         navigationBarTheme: NavigationBarThemeData(
@@ -442,15 +444,24 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 64,
         title: Row(
           children: [
-            const RgtLogo(size: 30),
+            const RgtLogo(size: 36),
             const SizedBox(width: 10),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(titles[_tab], style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                const Text('RGT Call Manager', style: TextStyle(fontSize: 10.5, color: Color(0xFFB9C6DD))),
+              mainAxisSize: MainAxisSize.min,
+              children: const [
+                Text('RGT Call Manager',
+                    style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.2,
+                        color: Color(0xFFFFFFFF))),
+                SizedBox(height: 1),
+                Text('An Initiative of RGT Group Telhara',
+                    style: TextStyle(fontSize: 10.5, color: Color(0xFFCFE0EE))),
               ],
             ),
           ],

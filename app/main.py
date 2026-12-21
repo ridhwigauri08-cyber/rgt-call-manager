@@ -880,9 +880,10 @@ async def api_plan_status(request: Request, item_id: int, status: str = Form(...
 
 
 @app.get("/api/enquiries")
-async def api_enquiries(request: Request, status: str = ""):
+async def api_enquiries(request: Request, status: str = "", group: str = "app"):
+    """group=app -> kisaan/admin se aayi enquiries (default), group=call -> call se aayi, all -> sab."""
     require(request)
-    rows = sync.list_enquiries(status, limit=200)
+    rows = sync.list_enquiries(status, limit=200, group="" if group == "all" else group)
     return JSONResponse({"count": len(rows), "enquiries": [
         {
             "id": r["id"],

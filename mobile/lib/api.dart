@@ -251,8 +251,12 @@ class Api {
 
   Future<Map<String, dynamic>> generatePlan() => _postForm('/api/plan/generate', {});
 
-  Future<List<Map<String, dynamic>>> enquiries({String status = ''}) async {
-    final data = await _get('/api/enquiries${status.isEmpty ? '' : '?status=$status'}');
+  Future<List<Map<String, dynamic>>> enquiries({String status = '', String group = 'app'}) async {
+    final q = <String>[
+      if (status.isNotEmpty) 'status=$status',
+      if (group.isNotEmpty) 'group=$group',
+    ].join('&');
+    final data = await _get('/api/enquiries${q.isEmpty ? '' : '?$q'}');
     return (data['enquiries'] as List).cast<Map<String, dynamic>>();
   }
 
