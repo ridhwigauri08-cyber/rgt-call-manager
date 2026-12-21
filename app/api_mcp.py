@@ -195,9 +195,16 @@ async def mcp_outbound(request: Request):
         app_config["agent_variables"] = {"instruction": instruction}
         app_config["app_overrides"] = {"initial_bot_message": instruction[:300]}
 
+    def e164(value: str) -> str:
+        d = digits(value)
+        return ("+" + d) if d and not d.startswith("+") else d
+
+    app_config["connection_config"]["agent_phone_number"] = e164(
+        app_config["connection_config"]["agent_phone_number"])
+
     payload = {
         "app_config": app_config,
-        "user_config": {"user_phone_number": phone},
+        "user_config": {"user_phone_number": e164(phone)},
         "webhook_config": {
             "url": settings.samvaad_webhook_url or (
                 settings.mcp_health_url.replace("/api/health", "") + "/samvaad/webhook"),

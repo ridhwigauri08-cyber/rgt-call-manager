@@ -178,12 +178,12 @@ class _DashboardTabState extends State<DashboardTab> {
                   itemBuilder: (context, index) {
                     final brand = brands[index];
                     return Container(
-                      width: 96,
+                      width: 100,
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: Color(0xFFE6FFF2),
+                        color: const Color(0xFF0C2117),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Color(0x22FFFFFF)),
+                        border: Border.all(color: const Color(0xFF2BFF88).withAlpha(45)),
                       ),
                       child: Column(
                         children: [
@@ -199,7 +199,11 @@ class _DashboardTabState extends State<DashboardTab> {
                               maxLines: 2,
                               textAlign: TextAlign.center,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 8.5, height: 1.15)),
+                              style: const TextStyle(
+                                  fontSize: 9,
+                                  height: 1.2,
+                                  color: Color(0xFFCFEEDD),
+                                  fontWeight: FontWeight.w600)),
                         ],
                       ),
                     );

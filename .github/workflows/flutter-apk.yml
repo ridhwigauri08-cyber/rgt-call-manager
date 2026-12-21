@@ -191,7 +191,7 @@ jobs:
         working-directory: mobile
         run: |
           flutter build apk --release \
-            --dart-define=API_BASE=${{ vars.APP_BASE_URL || 'https://calls.yourdomain.com' }}
+            --dart-define=API_BASE=${{ vars.APP_BASE_URL || 'https://rgt-call-manager.onrender.com' }}
 
       - name: Rename APK
         run: |
