@@ -1293,6 +1293,40 @@ class _McpTabState extends State<McpTab> {
     if (mounted) setState(() => _busy = false);
   }
 
+  Future<void> _planAi() async {
+    setState(() => _busy = true);
+    try {
+      final res = await widget.api.planAi();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Plan AI: ${res['created'] ?? 0} naye, ${res['updated'] ?? 0} update, '
+            'MCP ${res['mcp_used'] ?? 0}'),
+      ));
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Plan AI fail: $e')));
+      setState(() => _busy = false);
+    }
+  }
+
+  void _showInstruction(dynamic item) {
+    final text = '${item['answer_text'] ?? ''}'.trim();
+    showDialog<void>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text('${item['name'] ?? item['phone'] ?? 'Instruction'}'),
+        content: SingleChildScrollView(
+          child: Text(text.isEmpty ? 'Is item par instruction nahi hai — Plan AI chalayein.' : text,
+              style: const TextStyle(fontSize: 13, height: 1.4)),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Band')),
+        ],
+      ),
+    );
+  }
+
   Future<void> _call(dynamic item) async {
     final controller = TextEditingController();
     final instruction = await showDialog<String>(
@@ -1386,7 +1420,19 @@ class _McpTabState extends State<McpTab> {
             const SizedBox(height: 8),
             Text('Error: $_error', style: const TextStyle(color: Color(0xFFC0392B), fontSize: 12)),
           ],
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _busy ? null : _planAi,
+                icon: const Icon(Icons.auto_awesome, size: 18),
+                label: const Text('Plan AI'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton(onPressed: _busy ? null : _load, icon: const Icon(Icons.refresh)),
+          ]),
+          const SizedBox(height: 10),
           Row(children: [
             const Expanded(child: Text('Outbound plan', style: TextStyle(fontWeight: FontWeight.w700))),
             Text('${_plan.length}', style: const TextStyle(fontSize: 12)),
@@ -1406,6 +1452,7 @@ class _McpTabState extends State<McpTab> {
                         style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                     subtitle: Text('${item['phone'] ?? ''} · ${item['status'] ?? ''} · ${item['query_type'] ?? ''}',
                         style: const TextStyle(fontSize: 11)),
+                    onTap: () => _showInstruction(item),
                     trailing: FilledButton(
                       onPressed: _busy ? null : () => _call(item),
                       child: const Text('Call'),
