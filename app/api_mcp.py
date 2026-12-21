@@ -16,6 +16,7 @@ Endpoints:
 from __future__ import annotations
 
 import json
+import time
 import urllib.error
 import urllib.request
 
@@ -90,7 +91,11 @@ def mcp_status(request: Request):
         headers=samvaad_headers(),
         timeout=12.0,
     )
-    mcp_code, mcp_body = _http("GET", settings.mcp_health_url, timeout=12.0)
+    # Render free instance ~50s me jagi hai — ek retry ke saath lamba timeout
+    mcp_code, mcp_body = _http("GET", settings.mcp_health_url, timeout=30.0)
+    if mcp_code != 200:
+        time.sleep(3)
+        mcp_code, mcp_body = _http("GET", settings.mcp_health_url, timeout=30.0)
 
     try:
         calls_total = _one("SELECT COUNT(*) AS n FROM calls")["n"]
@@ -105,7 +110,12 @@ def mcp_status(request: Request):
             "status": samvaad_code,
             "agents": len((json.loads(samvaad_body).get("items") or [])) if samvaad_code == 200 else 0,
         },
-        "mcp": {"reachable": mcp_code == 200, "status": mcp_code},
+        "mcp": {
+            "reachable": mcp_code == 200,
+            "status": mcp_code,
+            "url": settings.mcp_health_url,
+            "error": "" if mcp_code == 200 else str(mcp_body)[:160],
+        },
         "database": {"ok": db_ok, "calls": calls_total},
         "caller_id": settings.outbound_caller_id,
         "dry_run": settings.samvaad_dry_run,
