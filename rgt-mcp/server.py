@@ -81,38 +81,57 @@ def _last10(value: str) -> str:
 # tools — docstrings hi agent ko batate hain kab call karna hai
 # --------------------------------------------------------------------------
 
+def _kb(category: str, limit: int = 3) -> list[dict]:
+    return _rows(
+        "SELECT question, answer FROM kb_entries WHERE COALESCE(active, 1) = 1 "
+        "AND category = %s ORDER BY priority DESC, id DESC LIMIT %s",
+        (category, limit),
+    )
+
+
+def _kb_like(text: str, categories: tuple[str, ...], limit: int = 3) -> list[dict]:
+    like = f"%{text}%"
+    return _rows(
+        "SELECT question, answer FROM kb_entries WHERE COALESCE(active, 1) = 1 "
+        "AND category = ANY(%s) "
+        "AND (COALESCE(question,'') ILIKE %s OR COALESCE(answer,'') ILIKE %s "
+        "OR COALESCE(tags,'') ILIKE %s) "
+        "ORDER BY priority DESC, id DESC LIMIT %s",
+        (list(categories), like, like, like, limit),
+    )
+
+
 @mcp.tool()
 def plot_rate(size: str) -> str:
     """Plot ka current rate batata hai.
 
-    Jab caller rate, kimat ya price poochhe tab call karein.
-    size: plot ka size jaise "40x60", "50x80", "30x50". Agar caller size na bataye to khali string bhejein.
+    Jab caller rate, kimat, price ya "kitne ka hai" poochhe tab call karein.
+    size: plot ka size jaise "40x60", "50x80", "30x50". Size na bataye to khali string bhejein.
     """
     size = (size or "").strip()
     if size:
-        row = _one(
-            "SELECT answer FROM kb_entries WHERE active = 1 AND category = 'price' "
-            "AND (question ILIKE %s OR answer ILIKE %s OR COALESCE(tags,'') ILIKE %s) "
-            "ORDER BY priority DESC, id DESC LIMIT 1",
-            (f"%{size}%", f"%{size}%", f"%{size}%"),
-        )
-        if row:
-            return row["answer"]
-        return f"{size} size ka rate system me nahi mila. Office se confirm karna padega."
-    row = _one(
-        "SELECT answer FROM kb_entries WHERE active = 1 AND category = 'price' "
-        "ORDER BY priority DESC, id DESC LIMIT 1"
-    )
-    return row["answer"] if row else "Abhi rate system me nahi hai."
+        rows = _kb_like(size, ("price",), 2)
+        if rows:
+            return " ".join(r["answer"] for r in rows)
+        rows = _kb("price", 3)
+        if rows:
+            return ("Is size ka alag rate nahi hai. Hamare rates: "
+                    + " | ".join(r["answer"] for r in rows))
+        return "Rate system me nahi hai — office se confirm karna padega."
+    rows = _kb("price", 3)
+    return " | ".join(r["answer"] for r in rows) if rows else "Abhi rate system me nahi hai."
 
 
 @mcp.tool()
-def available_plots() -> str:
-    """Kaunse plot available hain — jab caller availability ya possession poochhe tab call karein."""
-    rows = _rows(
-        "SELECT question, answer FROM kb_entries WHERE active = 1 "
-        "AND category = 'availability' ORDER BY priority DESC, id DESC LIMIT 3"
-    )
+def plot_inventory(size: str) -> str:
+    """Kaunse plot available hain, possession kab milega — availability ke sawaal par call karein.
+
+    size: "40x60" jaisa size, ya khali string.
+    """
+    size = (size or "").strip()
+    rows = _kb_like(size, ("availability",), 3) if size else _kb("availability", 3)
+    if not rows:
+        rows = _kb("availability", 3)
     if not rows:
         return "Availability ki jaankari abhi system me nahi hai."
     return " | ".join(f"{r['question']}: {r['answer']}" for r in rows)
@@ -120,28 +139,55 @@ def available_plots() -> str:
 
 @mcp.tool()
 def office_info() -> str:
-    """Office ka address, timing aur site visit ki jaankari — location ya visit wale sawaal par call karein."""
-    rows = _rows(
-        "SELECT answer FROM kb_entries WHERE active = 1 "
-        "AND category IN ('location', 'general') ORDER BY priority DESC, id DESC LIMIT 3"
-    )
+    """Office ka address, timing, site visit aur location — "kahan hai", "kab khulta hai", "site dikhao" par call karein."""
+    rows = _kb("location", 2) + _kb("general", 2)
     if not rows:
         return "Office ki jaankari abhi system me nahi hai."
     return " | ".join(r["answer"] for r in rows)
 
 
 @mcp.tool()
-def customer_balance(phone: str) -> str:
-    """Customer ka pending balance (Khatabook se). Payment, kist ya baaki paisa poochhne par call karein.
+def documents_checklist() -> str:
+    """Registry, kagaz, documentation — "registry kab hogi", "kya documents lagenge" par call karein."""
+    rows = _kb("documents", 3)
+    return " | ".join(r["answer"] for r in rows) if rows else "Documents ki jaankari system me nahi hai."
 
-    phone: caller ka number (agent variable se — jaise caller ke number).
+
+@mcp.tool()
+def payment_plan(amount: float, months: int = 12) -> str:
+    """Kist / EMI ka hisaab — "har mahine kitna dena hoga" par call karein.
+
+    amount: total rashi (rupees me), months: kitne mahine (default 12).
     """
+    try:
+        amount = float(amount)
+        months = int(months or 12)
+    except (TypeError, ValueError):
+        return "Amount ya months sahi nahi hai."
+    if amount <= 0 or months <= 0 or months > 120:
+        return "Amount ya months sahi nahi hai."
+    emi = amount / months
+    return (f"₹{amount:,.0f} ko {months} mahine me baantne par har mahine lagbhag "
+            f"₹{emi:,.0f} banega. Booking par jo pay kiya wo isse kam ho jayega.")
+
+
+@mcp.tool()
+def customer_balance(phone: str) -> str:
+    """Customer ka pending balance (Khatabook). Payment, kist ya "kitna baaki hai" par call karein.
+
+    phone: caller ka number (agent variable se).
+    """
+    number = _last10(phone)
     row = _one(
-        "SELECT name, outstanding FROM customers WHERE phone LIKE %s LIMIT 1",
-        (f"%{_last10(phone)}",),
+        "SELECT name, outstanding FROM customers WHERE phone LIKE %s LIMIT 1", (f"%{number}",)
     )
     if not row:
-        return "Yeh number system me nahi mila."
+        row = _one(
+            "SELECT party_name AS name, balance AS outstanding FROM ledger "
+            "WHERE phone LIKE %s ORDER BY id DESC LIMIT 1", (f"%{number}",)
+        )
+    if not row:
+        return "Yeh number system me nahi mila — payment ki jaankari office se milegi."
     name = row["name"] or "Aapka"
     amount = float(row["outstanding"] or 0)
     if amount <= 0:
@@ -151,26 +197,46 @@ def customer_balance(phone: str) -> str:
 
 @mcp.tool()
 def customer_history(phone: str) -> str:
-    """Customer ki purani calls aur pichhli enquiry — jab caller kahe "pehle baat hui thi" tab call karein."""
+    """Customer ki purani calls aur pichhli enquiry — "pehle baat hui thi" par call karein."""
     number = _last10(phone)
     calls = _rows(
         "SELECT status, query_type, started_at FROM calls "
-        "WHERE from_number LIKE %s ORDER BY started_at DESC LIMIT 3",
-        (f"%{number}",),
+        "WHERE from_number LIKE %s ORDER BY started_at DESC LIMIT 3", (f"%{number}",)
     )
     enquiry = _one(
-        "SELECT query_text, status, answer_text FROM enquiries "
-        "WHERE phone LIKE %s ORDER BY id DESC LIMIT 1",
+        "SELECT query_text, status FROM enquiries WHERE phone LIKE %s ORDER BY id DESC LIMIT 1",
         (f"%{number}",),
     )
     if not calls and not enquiry:
         return "Is number se koi purani call ya enquiry nahi hai."
-    bits = []
-    for call in calls:
-        bits.append(f"{call['started_at'][:10]} — {call['status']}, {call['query_type']}")
+    bits = [f"{c['started_at'][:10]} — {c['status']}, {c['query_type']}" for c in calls]
     if enquiry:
         bits.append(f"pichhli enquiry: {enquiry['query_text']} ({enquiry['status']})")
     return " | ".join(bits)
+
+
+@mcp.tool()
+def site_visit_booking(phone: str, date_text: str, time_text: str = "") -> str:
+    """Site visit ka time fix karta hai — jab caller site dekhna chahe tab call karein.
+
+    phone: caller ka number, date_text: jaise "kal" ya "25 December", time_text: jaise "11 baje".
+    """
+    number = _digits(phone)
+    when = " ".join(x for x in [date_text, time_text] if x).strip()
+    if not number or not when:
+        return "Visit fix nahi hua — number ya time khaali hai."
+    stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    _one(
+        "INSERT INTO enquiries (source, phone, query_text, query_type, status, created_at, updated_at) "
+        "VALUES ('site_visit', %s, %s, 'location', 'answered', %s, %s) RETURNING id",
+        (number, f"Site visit: {when}"[:600], stamp, stamp),
+    )
+    _one(
+        "INSERT INTO plan_items (phone, name, priority, reason, query_type, status, created_at, updated_at) "
+        "VALUES (%s, '', 90, %s, 'location', 'pending', %s, %s) RETURNING id",
+        (number, f"Site visit {when}"[:200], stamp, stamp),
+    )
+    return f"Site visit {when} ke liye note kar liya. Team confirm karne call karegi."
 
 
 @mcp.tool()
@@ -190,6 +256,21 @@ def save_query(phone: str, question: str) -> str:
         (number, question[:600], stamp, stamp),
     )
     return f"Sawaal darj ho gaya (id {row['id'] if row else '—'}). Team follow-up karegi."
+
+
+@mcp.tool()
+def handoff_to_human(phone: str, reason: str) -> str:
+    """Shubh/team ko turant callback ke liye bhejta hai — jab caller naraz ho ya case mushkil ho."""
+    number = _digits(phone)
+    if not number:
+        return "Number ke bina handoff nahi ho sakta."
+    stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    _one(
+        "INSERT INTO plan_items (phone, name, priority, reason, query_type, status, created_at, updated_at) "
+        "VALUES (%s, '', 100, %s, 'general', 'pending', %s, %s) RETURNING id",
+        (number, f"Callback: {(reason or '')[:180]}", stamp, stamp),
+    )
+    return "Team ko callback ke liye bhej diya — Shubh ji jaldi call karenge."
 
 
 # --------------------------------------------------------------------------
