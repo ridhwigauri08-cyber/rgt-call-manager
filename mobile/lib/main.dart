@@ -6,17 +6,17 @@ import 'screens.dart';
 void main() => runApp(const RgtApp());
 
 // AI-matrix palette
-const kMatrixBg = Color(0xFF030B07);      // background
-const kMatrixBg2 = Color(0xFF061710);     // gradient end
-const kCardDark = Color(0xFF0B1F16);      // cards
-const kNeon = Color(0xFF2BFF88);          // accent
-const kNeonDim = Color(0xFF7CE0AC);
+const kMatrixBg = Color(0xFF06110C);      // background
+const kMatrixBg2 = Color(0xFF0A1B13);     // gradient end
+const kCardDark = Color(0xFF0E2119);      // cards
+const kNeon = Color(0xFF25D97C);          // accent
+const kNeonDim = Color(0xFF8FD9B4);
 const kBrandNavy = kMatrixBg;
 const kBrandAmber = Color(0xFFF2B33D);
 const kBrandTeal = kNeon;
 const kGreen = kNeon;
 const kRed = Color(0xFFFF5C5C);
-const kTextDim = Color(0xFF8FB9A3);
+const kTextDim = Color(0xFFA9CBBB);
 
 /// Logo — asset na mile to RGT monogram dikhta hai (kabhi khaali nahi).
 class RgtLogo extends StatelessWidget {
@@ -65,7 +65,7 @@ class RgtApp extends StatelessWidget {
           onPrimary: Color(0xFF02150C),
           secondary: kNeonDim,
           surface: kCardDark,
-          onSurface: Color(0xFFE6FFF2),
+          onSurface: Color(0xFFF2FFF8),
         ),
         scaffoldBackgroundColor: kMatrixBg,
         canvasColor: kMatrixBg,
@@ -80,7 +80,7 @@ class RgtApp extends StatelessWidget {
         ),
         appBarTheme: const AppBarTheme(
           backgroundColor: kMatrixBg,
-          foregroundColor: Color(0xFFE6FFF2),
+          foregroundColor: Color(0xFFF2FFF8),
           centerTitle: false,
           elevation: 0,
         ),
@@ -96,7 +96,7 @@ class RgtApp extends StatelessWidget {
         ),
         dividerTheme: DividerThemeData(color: kNeon.withAlpha(20)),
         textTheme: const TextTheme(
-          bodyMedium: TextStyle(color: Color(0xFFDDF7E9)),
+          bodyMedium: TextStyle(color: Color(0xFFEAFBF2)),
           bodySmall: TextStyle(color: kTextDim),
         ),
         navigationBarTheme: NavigationBarThemeData(

@@ -202,3 +202,15 @@ CREATE TABLE IF NOT EXISTS call_instructions (
     created_at TEXT,
     updated_at TEXT
 );
+
+CREATE TABLE IF NOT EXISTS lead_sync (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    call_id INTEGER,
+    mobile TEXT,
+    intent TEXT,
+    crop TEXT,
+    quantity REAL,
+    status TEXT,
+    response TEXT,
+    created_at TEXT
+);

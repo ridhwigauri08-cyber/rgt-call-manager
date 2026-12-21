@@ -510,5 +510,15 @@ def ingest_sarvam_call(data: dict) -> dict:
         })
         enquiry_id = result.get("enquiry_id")
 
+    # anaaj bechne/kharidne wali baat ho to lead banao aur admin app ko bhejo
+    lead = {}
+    try:
+        from . import leads_bridge
+        lead = leads_bridge.handle_call({**call, "customer_name": variables.get("caller_name")
+                                         or variables.get("callerName") or ""}, transcript)
+    except Exception as exc:
+        lead = {"created": False, "reason": repr(exc)[:120]}
+
     return {"status": "recorded", "call_id": call["id"], "call_uuid": call_uuid,
-            "query_type": analysed["query_type"], "enquiry_id": enquiry_id}
+            "query_type": analysed["query_type"], "enquiry_id": enquiry_id,
+            "lead": lead}

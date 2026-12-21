@@ -203,3 +203,15 @@ CREATE TABLE IF NOT EXISTS call_instructions (
     created_at TIMESTAMPTZ DEFAULT now(),
     updated_at TIMESTAMPTZ DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS lead_sync (
+    id SERIAL PRIMARY KEY,
+    call_id INTEGER,
+    mobile TEXT,
+    intent TEXT,
+    crop TEXT,
+    quantity NUMERIC(10,2),
+    status TEXT,
+    response TEXT,
+    created_at TIMESTAMPTZ DEFAULT now()
+);

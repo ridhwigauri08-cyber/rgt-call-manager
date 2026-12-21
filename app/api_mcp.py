@@ -23,7 +23,7 @@ import urllib.request
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from . import analytics, auth, db, outbound, outbound_ai
+from . import analytics, auth, db, kb, leads_bridge, outbound, outbound_ai
 from .config import digits, fmt_phone, settings
 
 router = APIRouter()
@@ -162,6 +162,81 @@ def mcp_plan_generate(request: Request):
 
 
 # ------------------------------------------------------------------ outbound
+def build_prompt(customer: dict, topic: str, kb_text: str, instruction: str = "") -> str:
+    """Call se pehle ka prompt — kya bolna, kya poochhna."""
+    name = (customer.get("name") or "ji").strip()
+    topic_label = analytics.query_label(topic)
+    parts = [
+        f"Namaste {name}, main {settings.agent_name} bol raha hoon {settings.org_name} se.",
+        f"Baat ka vishay: {topic_label}.",
+    ]
+    if instruction:
+        parts.append(f"Zaroori baat: {instruction}")
+    if kb_text:
+        parts.append(f"Jaankari: {kb_text[:300]}")
+    outstanding = float(customer.get("outstanding") or 0)
+    if outstanding > 0:
+        parts.append(f"Pending ₹{outstanding:,.0f} ka zikr karein.")
+    parts.append("Ant me agla step (rate / visit / deposit / payment) confirm karein.")
+    return "\n".join(parts)
+
+
+@router.post("/api/mcp/prompt")
+async def mcp_prompt(request: Request):
+    """Call plan attach nahi hai to prompt banao (AI/rule-based)."""
+    try:
+        _session(request)
+    except PermissionError:
+        return _err("login chahiye", 401)
+    body = await request.json()
+    item_id = body.get("item_id")
+    phone = digits(body.get("phone") or "")
+    instruction = (body.get("instruction") or "").strip()
+
+    customer = {"name": "", "outstanding": 0}
+    topic = "general"
+    kb_text = ""
+    if item_id:
+        item = outbound.get_item(int(item_id))
+        if not item:
+            return _err("plan item nahi mila", 404)
+        phone = digits(item.get("phone") or phone)
+        customer = {"name": item.get("customer_name") or item.get("name") or "",
+                    "outstanding": item.get("outstanding") or 0}
+        topic = item.get("query_type") or "general"
+        kb_text = item.get("answer_text") or ""
+        if instruction:
+            kb_text = ""
+    if not phone:
+        return _err("item_id ya phone chahiye")
+
+    if not kb_text:
+        rows = db.q("SELECT name, outstanding FROM customers WHERE phone LIKE ? LIMIT 1",
+                    (f"%{phone[-10:]}",))
+        if rows:
+            customer = {"name": rows[0].get("name") or customer["name"],
+                        "outstanding": rows[0].get("outstanding") or 0}
+        text = instruction or analytics.query_label(topic)
+        kb_text = kb.best_answer(text, topic)
+
+    prompt = build_prompt(customer, topic, kb_text, instruction)
+    return {"ok": True, "prompt": prompt, "topic": topic,
+            "customer": customer.get("name") or "", "phone": phone}
+
+
+@router.post("/api/mcp/lead-from-call/{call_id}")
+def mcp_lead_from_call(request: Request, call_id: int):
+    """Manual: ek call se lead banao aur admin app ko bhejo."""
+    try:
+        _session(request)
+    except PermissionError:
+        return _err("login chahiye", 401)
+    rows = db.q("SELECT * FROM calls WHERE id = ?", (call_id,))
+    if not rows:
+        return _err("call nahi mili", 404)
+    return {"ok": True, **leads_bridge.handle_call(rows[0])}
+
+
 @router.post("/api/mcp/outbound")
 async def mcp_outbound(request: Request):
     try:
@@ -191,9 +266,17 @@ async def mcp_outbound(request: Request):
             "agent_phone_number": settings.samvaad_agent_number,
         },
     }
-    if instruction:
-        app_config["agent_variables"] = {"instruction": instruction}
-        app_config["app_overrides"] = {"initial_bot_message": instruction[:300]}
+    if not instruction and item_id:
+        item = outbound.get_item(int(item_id)) or {}
+        instruction = (item.get("answer_text") or "").strip()
+    if not instruction:
+        instruction = build_prompt(
+            {"name": "", "outstanding": 0}, "general",
+            kb.best_answer("mandi", "general"))
+        instruction = "Call plan attached nahi tha — " + instruction
+
+    app_config["agent_variables"] = {"instruction": instruction}
+    app_config["app_overrides"] = {"initial_bot_message": instruction[:300]}
 
     def e164(value: str) -> str:
         d = digits(value)

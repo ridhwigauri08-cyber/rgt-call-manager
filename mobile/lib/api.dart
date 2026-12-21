@@ -277,6 +277,16 @@ class Api {
         'instruction': instruction,
       });
 
+  Future<Map<String, dynamic>> mcpPrompt({int? itemId, String phone = '', String instruction = ''}) =>
+      _postJson('/api/mcp/prompt', {
+        if (itemId != null) 'item_id': itemId,
+        if (phone.isNotEmpty) 'phone': phone,
+        'instruction': instruction,
+      });
+
+  Future<Map<String, dynamic>> leadFromCall(int callId) =>
+      _postJson('/api/mcp/lead-from-call/$callId', {});
+
   Future<Map<String, dynamic>> planAi({int limit = 25}) =>
       _postJson('/api/mcp/plan/ai', {'limit': limit});
 

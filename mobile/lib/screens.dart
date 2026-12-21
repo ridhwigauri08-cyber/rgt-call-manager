@@ -4,11 +4,11 @@ import 'api.dart';
 
 const _navy = Color(0xFF061710);
 const _amber = Color(0xFFF2B33D);
-const _green = Color(0xFF2BFF88);
+const _green = Color(0xFF25D97C);
 const _red = Color(0xFFFF5C5C);
-const _teal = Color(0xFF2BFF88);
-const _card = Color(0xFF0B1F16);
-const _dim = Color(0xFF8FB9A3);
+const _teal = Color(0xFF25D97C);
+const _card = Color(0xFF0E2119);
+const _dim = Color(0xFFA9CBBB);
 
 const brands = <List<String>>[
   ['assets/brands/rgt_smart_choice.png', 'RGT The Smart Choice'],
@@ -141,7 +141,7 @@ class _DashboardTabState extends State<DashboardTab> {
               const Text('Query topics', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
               const SizedBox(height: 8),
               if (topics.isEmpty)
-                const Text('Abhi call data nahi hai', style: TextStyle(color: Color(0xFF9FD3B8)))
+                const Text('Abhi call data nahi hai', style: TextStyle(color: Color(0xFFA9CBBB)))
               else
                 ...topics.map((row) {
                   final r = row as Map<String, dynamic>;
@@ -214,7 +214,7 @@ class _DashboardTabState extends State<DashboardTab> {
               const Text(
                 'RGT Call Manager — RGT Gola Gaddi aur RGT The Smart Choice ki enquiry handle karta hai, '
                 'aur RGT Group ke baaki sabhi brands ko bhi serve karta hai.',
-                style: TextStyle(fontSize: 11.5, color: Color(0xFF9FD3B8), height: 1.4),
+                style: TextStyle(fontSize: 11.5, color: Color(0xFFA9CBBB), height: 1.4),
               ),
               const SizedBox(height: 20),
             ],
@@ -255,8 +255,8 @@ class _KpiCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(value,
                 style: const TextStyle(
-                    fontSize: 27, fontWeight: FontWeight.w800, color: Color(0xFFE6FFF2))),
-            Text(sub, style: const TextStyle(fontSize: 11, color: Color(0xFF7FB89C))),
+                    fontSize: 27, fontWeight: FontWeight.w800, color: Color(0xFFF2FFF8))),
+            Text(sub, style: const TextStyle(fontSize: 11, color: Color(0xFF93BCA8))),
           ],
         ),
       );
@@ -297,12 +297,12 @@ class _CallsTabState extends State<CallsTab> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.phone_disabled, size: 42, color: Color(0xFF5E8F78)),
+                  Icon(Icons.phone_disabled, size: 42, color: Color(0xFF7BA792)),
                   SizedBox(height: 10),
                   Text('Abhi koi call record nahi', style: TextStyle(fontSize: 13)),
                   SizedBox(height: 4),
                   Text('Inbound/outbound call aane par yahan dikhegi',
-                      style: TextStyle(fontSize: 11, color: Color(0xFF7FB89C))),
+                      style: TextStyle(fontSize: 11, color: Color(0xFF93BCA8))),
                 ],
               ),
             );
@@ -452,7 +452,7 @@ class _EnquiriesTabState extends State<EnquiriesTab> {
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 4),
                 Text('${enquiry['phone']} · ${enquiry['source']} · ${enquiry['created_ist']}',
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF9FD3B8))),
+                    style: const TextStyle(fontSize: 12, color: Color(0xFFA9CBBB))),
                 const Divider(height: 24),
                 Text('Query: ${enquiry['query'] ?? '—'}'),
                 const SizedBox(height: 8),
@@ -461,7 +461,7 @@ class _EnquiriesTabState extends State<EnquiriesTab> {
                 const SizedBox(height: 8),
                 Text('Jawab: ${enquiry['answer'] ?? '—'}'),
                 if ('${enquiry['answer_source'] ?? ''}'.isNotEmpty)
-                  Text('Source: ${enquiry['answer_source']}', style: const TextStyle(fontSize: 12, color: Color(0xFF9FD3B8))),
+                  Text('Source: ${enquiry['answer_source']}', style: const TextStyle(fontSize: 12, color: Color(0xFFA9CBBB))),
                 const Divider(height: 24),
                 Text('Customer: ${customer['name'] ?? '—'} · calls ${customer['call_count'] ?? 0} · balance ₹${customer['outstanding'] ?? 0}'),
                 const Divider(height: 24),
@@ -665,7 +665,7 @@ class MoreTab extends StatelessWidget {
       children: [
         Card(
           child: ListTile(
-            leading: const CircleAvatar(backgroundColor: _navy, child: Icon(Icons.person, color: Color(0xFFE6FFF2))),
+            leading: const CircleAvatar(backgroundColor: _navy, child: Icon(Icons.person, color: Color(0xFFF2FFF8))),
             title: Text(username.isEmpty ? '—' : username),
             subtitle: Text(isAdmin ? 'Admin' : 'Executive'),
           ),
@@ -989,7 +989,7 @@ class _UsersPageState extends State<UsersPage> {
                 leading: CircleAvatar(
                   backgroundColor: '${user['role']}' == 'admin' ? _navy : _teal,
                   child: Icon('${user['role']}' == 'admin' ? Icons.shield : Icons.person,
-                      size: 18, color: Color(0xFFE6FFF2)),
+                      size: 18, color: Color(0xFFF2FFF8)),
                 ),
                 title: Text('${user['username']}'),
                 subtitle: Text('${user['role']}'),
@@ -1086,7 +1086,7 @@ class _InfoPageState extends State<InfoPage> {
               const SizedBox(height: 4),
               Text('${about['subtitle'] ?? ''}',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12, color: Color(0xFF9FD3B8))),
+                  style: const TextStyle(fontSize: 12, color: Color(0xFFA9CBBB))),
               const Divider(height: 30),
               Text('${about['handles'] ?? ''}', style: const TextStyle(fontSize: 13, height: 1.5)),
               const SizedBox(height: 12),
@@ -1169,7 +1169,7 @@ class _AudioPageState extends State<AudioPage> {
           const Text(
             'Caller ki call ki recording upload karein — app transcript nikaal kar topic pehchanega, '
             'KB se jawab dhoondhega, aur jawab na mile to open query bana dega. Isse app apne aap behtar hota hai.',
-            style: TextStyle(fontSize: 12.5, height: 1.5, color: Color(0xFF9FD3B8)),
+            style: TextStyle(fontSize: 12.5, height: 1.5, color: Color(0xFFA9CBBB)),
           ),
           const SizedBox(height: 16),
           OutlinedButton.icon(
@@ -1273,7 +1273,7 @@ class ResetPage extends StatelessWidget {
               'Yeh demo/transactional data server se delete karta hai taaki app live ho sake. '
               'Knowledge base, users aur settings safe rahenge.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.5, height: 1.5, color: Color(0xFF9FD3B8)),
+              style: TextStyle(fontSize: 12.5, height: 1.5, color: Color(0xFFA9CBBB)),
             ),
             const SizedBox(height: 24),
             FilledButton(
@@ -1387,6 +1387,29 @@ class _McpTabState extends State<McpTab> {
               ),
             ),
             const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () async {
+                  try {
+                    final res = await widget.api.mcpPrompt(
+                      itemId: item['id'] is int
+                          ? item['id'] as int
+                          : int.tryParse('${item['id']}'),
+                    );
+                    controller.text = '${res['prompt'] ?? ''}';
+                    controller.selection =
+                        TextSelection.collapsed(offset: controller.text.length);
+                  } catch (e) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Prompt fail: $e')));
+                  }
+                },
+                icon: const Icon(Icons.auto_fix_high, size: 16),
+                label: const Text('Prompt banao (AI)'),
+              ),
+            ),
+            const SizedBox(height: 6),
             Wrap(
               spacing: 6,
               runSpacing: 6,
@@ -1420,10 +1443,15 @@ class _McpTabState extends State<McpTab> {
       ),
     );
     if (instruction == null) return;
+    final trimmed = instruction.trim();
+    if (trimmed.isEmpty) {
+      _toast('Pehle prompt banayein — call bina prompt ke nahi jayegi');
+      return;
+    }
     try {
       final res = await widget.api.mcpOutbound(
         itemId: item['id'] is int ? item['id'] : int.tryParse('${item['id']}'),
-        instruction: instruction,
+        instruction: trimmed,
       );
       if (!mounted) return;
       final dry = res['dry_run'] == true;
@@ -1476,7 +1504,7 @@ class _McpTabState extends State<McpTab> {
           ]),
           const SizedBox(height: 6),
           Text('Display ID: ${_status['caller_id'] ?? '—'}${_status['dry_run'] == true ? ' · dry run' : ''}',
-              style: const TextStyle(fontSize: 11, color: Color(0xFF9FD3B8))),
+              style: const TextStyle(fontSize: 11, color: Color(0xFFA9CBBB))),
           if (_error != null) ...[
             const SizedBox(height: 8),
             Text('Error: $_error', style: const TextStyle(color: Color(0xFFC0392B), fontSize: 12)),
@@ -1538,7 +1566,7 @@ class _McpTabState extends State<McpTab> {
                       ),
                       const SizedBox(height: 2),
                       Text('${item['phone'] ?? ''} · ${item['query_label'] ?? item['query_type'] ?? ''} · P${item['priority'] ?? 0}',
-                          style: const TextStyle(fontSize: 11, color: Color(0xFF9FD3B8))),
+                          style: const TextStyle(fontSize: 11, color: Color(0xFFA9CBBB))),
                       const SizedBox(height: 6),
                       Text(preview,
                           maxLines: 2,
@@ -1546,7 +1574,7 @@ class _McpTabState extends State<McpTab> {
                           style: TextStyle(
                             fontSize: 11.5,
                             height: 1.3,
-                            color: instruction.isEmpty ? Colors.orange.shade800 : Color(0xFFDDF7E9),
+                            color: instruction.isEmpty ? Colors.orange.shade800 : Color(0xFFEAFBF2),
                           )),
                       Row(
                         children: [
@@ -1738,7 +1766,7 @@ class _KbTrainPageState extends State<KbTrainPage> {
             child: Row(
               children: [
                 Text('${_drafts.length} draft pending',
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF9FD3B8))),
+                    style: const TextStyle(fontSize: 12, color: Color(0xFFA9CBBB))),
                 const Spacer(),
                 if (_busy) const SizedBox(height: 14, width: 14, child: CircularProgressIndicator(strokeWidth: 2)),
               ],
@@ -1766,7 +1794,7 @@ class _KbTrainPageState extends State<KbTrainPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text('${d['category'] ?? ''}'.toUpperCase(),
-                                  style: const TextStyle(fontSize: 10, color: Color(0xFF7FB89C))),
+                                  style: const TextStyle(fontSize: 10, color: Color(0xFF93BCA8))),
                               const SizedBox(height: 4),
                               Text('${d['question'] ?? ''}',
                                   style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
@@ -1776,7 +1804,7 @@ class _KbTrainPageState extends State<KbTrainPage> {
                               Row(
                                 children: [
                                   Text('${d['tags'] ?? ''} · ${d['created_at'] ?? ''}',
-                                      style: const TextStyle(fontSize: 10, color: Color(0xFF7FB89C))),
+                                      style: const TextStyle(fontSize: 10, color: Color(0xFF93BCA8))),
                                   const Spacer(),
                                   TextButton(onPressed: () => _act(d, false), child: const Text('Hatao')),
                                   FilledButton(onPressed: () => _act(d, true), child: const Text('Live')),
@@ -1833,7 +1861,7 @@ class _CallDetailPageState extends State<CallDetailPage> {
         children: [
           SizedBox(
             width: 96,
-            child: Text(label, style: const TextStyle(fontSize: 11.5, color: Color(0xFF9FD3B8))),
+            child: Text(label, style: const TextStyle(fontSize: 11.5, color: Color(0xFFA9CBBB))),
           ),
           Expanded(
             child: Text(value, style: const TextStyle(fontSize: 13, height: 1.35)),
@@ -1852,7 +1880,7 @@ class _CallDetailPageState extends State<CallDetailPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: const TextStyle(fontSize: 11, color: Color(0xFF7FB89C))),
+            Text(title, style: const TextStyle(fontSize: 11, color: Color(0xFF93BCA8))),
             const SizedBox(height: 6),
             SelectableText(body, style: const TextStyle(fontSize: 12.5, height: 1.45)),
           ],
@@ -1894,7 +1922,7 @@ class _CallDetailPageState extends State<CallDetailPage> {
                               ),
                             ),
                             Text('${_call['duration_label'] ?? ''}',
-                                style: const TextStyle(fontSize: 12, color: Color(0xFF9FD3B8))),
+                                style: const TextStyle(fontSize: 12, color: Color(0xFFA9CBBB))),
                           ],
                         ),
                         const SizedBox(height: 10),
