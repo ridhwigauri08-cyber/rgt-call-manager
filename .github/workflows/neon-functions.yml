@@ -1,0 +1,141 @@
+name: Neon functions
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "neon-functions/**"
+      - "neon.ts"
+  workflow_dispatch:
+    inputs:
+      which:
+        description: "Kaunse function deploy karein"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - support
+          - sync
+
+concurrency:
+  group: neon-functions
+  cancel-in-progress: false
+
+env:
+  SUPPORT_SLUG: answer-support-questions
+  SUPPORT_SRC: neon-functions/answer-support-questions/index.ts
+  SYNC_SLUG: lambda-sync
+  SYNC_SRC: neon-functions/sync-function/lambda-sync.ts
+
+jobs:
+  preflight:
+    name: Config check
+    runs-on: ubuntu-latest
+    outputs:
+      which: ${{ steps.cfg.outputs.which }}
+    steps:
+      - name: Secrets/variables check
+        id: cfg
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          BRANCH_ID: ${{ vars.NEON_BRANCH_ID }}
+          WHICH: ${{ github.event.inputs.which }}
+        run: |
+          echo "which=${WHICH:-all}" >> "$GITHUB_OUTPUT"
+          missing=0
+          if [ -z "$NEON_API_KEY" ]; then
+            echo "::error::NEON_API_KEY secret set nahi hai (Settings -> Secrets and variables -> Actions -> Secrets). Neon console -> Account settings -> API keys se banayein."
+            missing=1
+          fi
+          if [ -z "$PROJECT_ID" ]; then
+            echo "::warning::NEON_PROJECT_ID variable set nahi hai — link step skip hoga (CLI apna default context use karega)"
+          fi
+          if [ "$missing" -ne 0 ]; then exit 1; fi
+          echo "Config theek hai (project: ${PROJECT_ID:-<cli default>})"
+
+  deploy:
+    name: Deploy functions
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: preflight
+    env:
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+      NEON_BRANCH_ID: ${{ vars.NEON_BRANCH_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Neon CLI
+        run: |
+          npm install -g neon@latest
+          neon --version || neon version
+
+      - name: Link project
+        run: |
+          if [ -n "$NEON_PROJECT_ID" ]; then
+            if [ -n "$NEON_BRANCH_ID" ]; then
+              neon link --project-id "$NEON_PROJECT_ID" --branch-id "$NEON_BRANCH_ID" || \
+              neon link --project-id "$NEON_PROJECT_ID" || true
+            else
+              neon link --project-id "$NEON_PROJECT_ID" || true
+            fi
+          else
+            echo "Project id nahi — CLI ka default context use hoga"
+          fi
+
+      - name: Install function dependencies
+        run: |
+          for dir in neon-functions/answer-support-questions neon-functions/sync-function; do
+            if [ -f "$dir/package.json" ]; then
+              (cd "$dir" && npm install --no-audit --no-fund)
+            fi
+          done
+
+      - name: Deploy answer-support-questions
+        if: needs.preflight.outputs.which == 'all' || needs.preflight.outputs.which == 'support'
+        run: |
+          set -o pipefail
+          if neon functions deploy "$SUPPORT_SLUG" --src "$SUPPORT_SRC"; then
+            echo "deployed $SUPPORT_SLUG (functions)"
+          else
+            echo "plural subcommand fail — singular try kar rahe hain"
+            neon function deploy "$SUPPORT_SLUG" --src "$SUPPORT_SRC"
+          fi
+
+      - name: Deploy lambda-sync
+        if: needs.preflight.outputs.which == 'all' || needs.preflight.outputs.which == 'sync'
+        run: |
+          set -o pipefail
+          if neon functions deploy "$SYNC_SLUG" --src "$SYNC_SRC"; then
+            echo "deployed $SYNC_SLUG (functions)"
+          else
+            echo "plural subcommand fail — singular try kar rahe hain"
+            neon function deploy "$SYNC_SLUG" --src "$SYNC_SRC"
+          fi
+
+      - name: List functions
+        run: neon functions list || neon function list || true
+
+      - name: Verify support function (agar URL set hai)
+        env:
+          SUPPORT_FN_URL: ${{ vars.SUPPORT_FN_URL }}
+        run: |
+          if [ -z "$SUPPORT_FN_URL" ]; then
+            echo "::notice::SUPPORT_FN_URL variable set nahi hai — live verify skip"
+            exit 0
+          fi
+          echo "Health check: $SUPPORT_FN_URL/"
+          body=$(curl -fsS --max-time 20 "${SUPPORT_FN_URL%/}/" || true)
+          echo "$body"
+          if echo "$body" | grep -q '"ok": *true'; then
+            echo "Function live hai"
+          else
+            echo "::error::Function ne ok nahi diya — deploy logs dekhein"
+            exit 1
+          fi
