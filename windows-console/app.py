@@ -36,7 +36,11 @@ from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-BASE_DIR = Path(__file__).resolve().parent
+if getattr(sys, "frozen", False):
+    # PyInstaller exe: files _MEIPASS me nikalte hain
+    BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
+else:
+    BASE_DIR = Path(__file__).resolve().parent
 STATIC = BASE_DIR / "static"
 BACKEND = os.environ.get("RGT_BACKEND", "https://rgt-call-manager.onrender.com").rstrip("/")
 PORT = int(os.environ.get("RGT_PORT", "8770"))
@@ -253,4 +257,11 @@ if __name__ == "__main__":
 
     threading.Thread(target=_open_browser, daemon=True).start()
     print(f"RGT Call Manager Console -> http://127.0.0.1:{PORT}  (backend: {BACKEND})")
-    uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")
+    if getattr(sys, "frozen", False):
+        # exe: window chhupi rehti hai, sirf browser dikhta hai
+        try:
+            uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="critical")
+        except Exception:
+            pass
+    else:
+        uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")

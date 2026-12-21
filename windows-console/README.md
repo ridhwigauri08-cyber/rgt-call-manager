@@ -49,3 +49,19 @@ Doosra backend: `set RGT_BACKEND=https://...` phir `python app.py`
 | Login fail | Backend par username/password check karein |
 | File dialog nahi khula | Python me `tkinter` hona chahiye (Windows installer me default hota hai) |
 | Backend so raha hai | Console 45s tak wait karta hai; Render free cold start |
+
+## EXE (single file app) banana
+
+Sandbox/Linux se Windows `.exe` **nahi** ban sakta (PyInstaller cross-compile nahi karta).
+Windows machine par ek baar yeh karein:
+
+1. Folder me `build-exe.bat` par double-click
+2. Yeh khud hi venv banata hai, PyInstaller install karta hai, aur EXE banata hai (2-3 min)
+3. Ready file: `dist\RGT-Call-Manager-Console.exe`
+4. Us EXE ko Desktop par copy karein — double click se console khulta hai
+   (koi black window nahi, browser khud khulta hai)
+
+Zaroorat: Python 3.10+ (python.org, "Add Python to PATH" tick).
+
+EXE me kya-kya bundle hota hai: app + UI + logo + icon + tkinter file picker.
+Backend phir bhi Render par hi rehta hai (EXE sirf console hai, data wahi rehta hai).
