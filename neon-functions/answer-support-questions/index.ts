@@ -192,15 +192,24 @@ async function rank(question: string) {
   return scored;
 }
 
-async function logEnquiry(question: string, phone: string) {
+/**
+ * Chat ka log — apni alag table me (support_queries).
+ * call manager ki `enquiries` table me KABHI nahi likhna: wo call/enquiry ka
+ * record hai, chat bot ka nahi.
+ */
+async function logChat(question: string, phone: string, answered: boolean, source: string) {
   const stamp = new Date().toISOString();
-  const { rows } = await pool.query<{ id: number }>(
-    `INSERT INTO enquiries (source, phone, query_text, status, created_at, updated_at)
-     VALUES ('neon_function', $1, $2, 'open', $3, $3)
-     RETURNING id`,
-    [phone || "0000000000", question.slice(0, 600), stamp],
-  );
-  return rows[0]?.id ?? null;
+  try {
+    const { rows } = await pool.query<{ id: number }>(
+      `INSERT INTO support_queries (phone, question, answered, source, created_at)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id`,
+      [phone || "", question.slice(0, 600), answered, source || "", stamp],
+    );
+    return rows[0]?.id ?? null;
+  } catch {
+    return null;   // log fail ho to jawab rokna nahi
+  }
 }
 
 export default {
@@ -248,17 +257,17 @@ export default {
           });
         }
         // rate service na mile to galat definition na dein — saaf batao
-        const enquiryId = phone ? await logEnquiry(question, phone) : null;
+        const enquiryId = await logChat(question, phone, false, "rate_unavailable");
         return json({
           answered: false, answer: "", source: "", category: "price",
-          intent: "price", score: 0, alternatives: [], enquiry_id: enquiryId,
+          intent: "price", score: 0, alternatives: [], chat_log_id: enquiryId,
           note: "rate_service_unavailable",
         });
       }
 
       const matches = await rank(question);
       if (matches.length === 0) {
-        const enquiryId = await logEnquiry(question, phone);
+        const enquiryId = await logChat(question, phone, false, "no_kb_match");
         return json({
           answered: false,
           answer: "",
@@ -266,8 +275,8 @@ export default {
           category: "",
           score: 0,
           alternatives: [],
-          enquiry_id: enquiryId,
-          note: "KB me jawab nahi mila — open query darj kar di",
+          chat_log_id: enquiryId,
+          note: "KB me jawab nahi mila (chat log me darj)",
         });
       }
 
@@ -279,6 +288,7 @@ export default {
         category: best.category ?? "",
         intent: intentOf(question),
         score: best.score,
+        chat_log_id: await logChat(question, phone, true, best.source ?? ""),
         alternatives: matches.slice(1, top).map((row) => ({
           question: row.question,
           answer: row.answer,

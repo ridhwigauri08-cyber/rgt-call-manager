@@ -118,3 +118,15 @@ FROM kb_tools t
 LEFT JOIN kb_entries k ON k.category = t.category AND COALESCE(k.active, 1) = 1
 GROUP BY t.tool_name, t.category
 ORDER BY t.tool_name;
+
+-- chat bot ka apna log — call manager ki enquiries table se alag
+CREATE TABLE IF NOT EXISTS support_queries (
+    id SERIAL PRIMARY KEY,
+    phone TEXT,
+    question TEXT,
+    answered BOOLEAN DEFAULT FALSE,
+    source TEXT,
+    created_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_support_queries_created ON support_queries (created_at);
