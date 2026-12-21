@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RGT Call Manager — Console</title>
+<style>
+  :root{
+    --bg:#0a1622; --bg2:#102636; --card:#132b3d; --card2:#16324a;
+    --line:#2a4a63; --amber:#ffb020; --orange:#ff8a1f; --green:#35d07f;
+    --red:#ff5c5c; --text:#ffffff; --dim:#c2d3e2;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",system-ui,Arial,sans-serif;background:linear-gradient(160deg,var(--bg),var(--bg2) 60%,var(--bg));color:var(--text);min-height:100vh}
+  header{display:flex;align-items:center;gap:14px;padding:12px 20px;background:rgba(13,31,46,.95);border-bottom:2px solid rgba(255,176,32,.55);position:sticky;top:0;z-index:20}
+  header img{width:44px;height:44px;border-radius:50%;object-fit:cover;background:#0d1f2e}
+  .brand h1{margin:0;font-size:18px;letter-spacing:.3px}
+  .brand p{margin:1px 0 0;font-size:11.5px;color:var(--dim)}
+  .spacer{flex:1}
+  .chip{font-size:11.5px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--dim)}
+  .chip.ok{border-color:rgba(53,208,127,.6);color:var(--green)}
+  .chip.bad{border-color:rgba(255,92,92,.6);color:var(--red)}
+  nav{display:flex;gap:6px;padding:10px 20px;flex-wrap:wrap;background:rgba(10,22,34,.7);position:sticky;top:68px;z-index:19;border-bottom:1px solid rgba(255,255,255,.06)}
+  nav button{background:transparent;border:1px solid transparent;color:var(--dim);padding:7px 14px;border-radius:9px;font-size:13px;cursor:pointer}
+  nav button:hover{background:rgba(255,255,255,.05);color:#fff}
+  nav button.active{background:rgba(255,138,31,.16);border-color:rgba(255,138,31,.55);color:#fff;font-weight:600}
+  main{padding:18px 20px 60px;max-width:1500px;margin:0 auto}
+  .grid{display:grid;gap:14px}
+  .kpi{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+  .card{background:linear-gradient(150deg,var(--card2),var(--card));border:1px solid rgba(255,176,32,.35);border-radius:14px;padding:14px}
+  .kpi .label{font-size:10.5px;letter-spacing:.6px;color:var(--dim);text-transform:uppercase;font-weight:600}
+  .kpi .value{font-size:27px;font-weight:800;margin:4px 0}
+  .kpi .sub{font-size:11.5px;color:var(--dim)}
+  h2{font-size:15px;margin:18px 0 10px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;color:var(--dim);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.5px;padding:8px 10px;border-bottom:1px solid var(--line)}
+  td{padding:9px 10px;border-bottom:1px solid rgba(255,255,255,.06);vertical-align:top}
+  tr:hover td{background:rgba(255,255,255,.03)}
+  .pill{font-size:11px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--dim)}
+  .pill.ok{color:var(--green);border-color:rgba(53,208,127,.5)}
+  .pill.warn{color:var(--amber);border-color:rgba(255,176,32,.5)}
+  button.btn{background:var(--orange);color:#1a1004;border:0;border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;font-size:13px}
+  button.btn.ghost{background:transparent;color:var(--amber);border:1px solid rgba(255,176,32,.6);font-weight:600}
+  button.btn:disabled{opacity:.5;cursor:not-allowed}
+  input,select,textarea{background:#0d1f2e;border:1px solid var(--line);color:#fff;border-radius:9px;padding:8px 10px;font-size:13px;width:100%}
+  textarea{min-height:80px;resize:vertical}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .muted{color:var(--dim);font-size:12px}
+  .toast{position:fixed;right:18px;bottom:18px;background:#0d1f2e;border:1px solid rgba(255,176,32,.5);padding:11px 15px;border-radius:11px;font-size:13px;max-width:420px;z-index:50;display:none}
+  .login{max-width:400px;margin:9vh auto}
+  .login .card{padding:22px}
+  .mono{font-family:Consolas,monospace;font-size:12px;white-space:pre-wrap;word-break:break-word;color:var(--dim)}
+  .bar{height:8px;background:rgba(255,255,255,.08);border-radius:6px;overflow:hidden}
+  .bar > i{display:block;height:100%;background:linear-gradient(90deg,var(--amber),var(--orange))}
+  .split{display:grid;grid-template-columns:1.4fr 1fr;gap:14px}
+  @media (max-width:1100px){.split{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header>
+  <img src="/static/logo.png" alt="RGT" onerror="this.style.display='none'">
+  <div class="brand">
+    <h1>RGT Call Manager</h1>
+    <p>An Initiative of RGT Group Telhara</p>
+  </div>
+  <div class="spacer"></div>
+  <span class="chip" id="chip-backend">backend…</span>
+  <span class="chip" id="chip-auto">auto-refresh: off</span>
+  <button class="btn ghost" onclick="doLogout()">Logout</button>
+</header>
+
+<nav id="tabs"></nav>
+
+<main>
+  <section id="login" class="login" style="display:none">
+    <div class="card">
+      <h2 style="margin-top:0">Console login</h2>
+      <p class="muted">Backend: <span id="login-backend"></span></p>
+      <div class="grid" style="margin-top:10px">
+        <input id="u" placeholder="Username" value="admin">
+        <input id="p" type="password" placeholder="Password">
+        <button class="btn" onclick="doLogin()">Login</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="view"></section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const TABS = [
+  ['dash','Dashboard'],['calls','Calls'],['enq','Enquiries'],['plan','Outbound plan'],
+  ['mcp','MCP'],['kb','KB training'],['users','Users'],['set','Settings']
+];
+let state = { tab:'dash', auto:false, timer:null, info:{}, enqGroup:'app' };
+
+function toast(msg, ms=3800){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.display='block';
+  clearTimeout(t._h); t._h = setTimeout(()=>t.style.display='none', ms);
+}
+async function api(path, opts={}){
+  const res = await fetch(path, {headers:{'Content-Type':'application/json'}, ...opts});
+  const text = await res.text();
+  let data = {}; try { data = text ? JSON.parse(text) : {}; } catch(e){ data = {raw:text}; }
+  if (!res.ok) throw new Error(data.error || data.detail || data.message || ('HTTP '+res.status));
+  return data;
+}
+function fmt(n){ return (n===null||n===undefined||n==='')?'—':n; }
+
+/* ---------------- boot ---------------- */
+async function boot(){
+  try { state.info = await api('/local/info'); } catch(e){ state.info = {}; }
+  const be = state.info.backend || '';
+  document.getElementById('login-backend').textContent = be;
+  const chip = document.getElementById('chip-backend');
+  chip.textContent = state.info.logged_in ? 'backend: online' : 'backend: login chahiye';
+  chip.className = 'chip ' + (state.info.logged_in ? 'ok' : 'bad');
+
+  document.getElementById('tabs').innerHTML = TABS.map(([k,label],i)=>
+    `<button data-tab="${k}" onclick="go('${k}')">${i+1}. ${label}</button>`).join('');
+
+  if (state.info.logged_in) { showApp(); } else { showLogin(); }
+}
+function showLogin(){
+  document.getElementById('login').style.display='block';
+  document.getElementById('view').innerHTML='';
+  document.getElementById('tabs').style.display='none';
+}
+function showApp(){
+  document.getElementById('login').style.display='none';
+  document.getElementById('tabs').style.display='flex';
+  go(state.tab);
+}
+async function doLogin(){
+  const u = document.getElementById('u').value.trim();
+  const p = document.getElementById('p').value;
+  try {
+    const res = await fetch('/api/auth/login', {method:'POST',
+      headers:{'Content-Type':'application/x-www-form-urlencoded'},
+      body:new URLSearchParams({username:u, password:p})});
+    if (!res.ok) throw new Error('login fail (HTTP '+res.status+')');
+    toast('Login ho gaya');
+    state.info.logged_in = true;
+    const chip=document.getElementById('chip-backend'); chip.textContent='backend: online'; chip.className='chip ok';
+    showApp();
+  } catch(e){ toast('Login fail: '+e.message); }
+}
+async function doLogout(){
+  try { await fetch('/api/auth/logout', {method:'POST'}); } catch(e){}
+  state.info.logged_in=false; showLogin(); toast('Logout ho gaya');
+}
+
+/* ---------------- tabs ---------------- */
+function go(tab){
+  state.tab = tab;
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
+  const view = document.getElementById('view');
+  view.innerHTML = '<p class="muted">load ho raha hai…</p>';
+  ({dash:renderDash, calls:renderCalls, enq:renderEnq, plan:renderPlan,
+    mcp:renderMcp, kb:renderKb, users:renderUsers, set:renderSet}[tab])()
+    .catch(e => { view.innerHTML = `<div class="card"><b>Error:</b> ${e.message}</div>`; });
+}
+document.addEventListener('keydown', e=>{
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  const n = parseInt(e.key,10);
+  if (n>=1 && n<=TABS.length) go(TABS[n-1][0]);
+});
+
+/* ---------------- dashboard ---------------- */
+async function renderDash(){
+  const [stats, plan, kb] = await Promise.all([
+    api('/api/stats').catch(()=>({})),
+    api('/api/plan').catch(()=>({count:0, items:[]})),
+    api('/api/kb').catch(()=>({count:0}))
+  ]);
+  const s = stats.stats || stats;
+  const cards = [
+    ['Inbound calls', fmt(s.total), (s.today||0)+' aaj'],
+    ['Answer rate', (s.answer_rate||0)+'%', (s.answered||0)+' answered'],
+    ['Missed', fmt(s.missed), 'callback chahiye'],
+    ['Plan pending', fmt(plan.count), 'outbound'],
+    ['KB entries', fmt(kb.count), 'knowledge base'],
+    ['Callers', fmt(s.callers), 'unique numbers'],
+  ];
+  document.getElementById('view').innerHTML = `
+    <div class="grid kpi">${cards.map(([l,v,sub])=>`
+      <div class="card"><div class="label">${l}</div><div class="value">${v}</div>
+      <div class="sub">${sub}</div></div>`).join('')}</div>
+    <h2>Quick actions</h2>
+    <div class="card row">
+      <button class="btn" onclick="go('plan')">Outbound plan</button>
+      <button class="btn ghost" onclick="go('enq')">Enquiries</button>
+      <button class="btn ghost" onclick="go('kb')">KB training</button>
+      <button class="btn ghost" onclick="window.open('/local/export/calls.csv')">Export calls CSV</button>
+      <button class="btn ghost" onclick="window.open('/local/export/enquiries.csv')">Export enquiries CSV</button>
+      <button class="btn ghost" onclick="window.print()">Print</button>
+    </div>`;
+}
+
+/* ---------------- calls ---------------- */
+async function renderCalls(){
+  const data = await api('/api/calls?days=30');
+  const rows = data.calls || [];
+  document.getElementById('view').innerHTML = `
+    <h2>Calls (${rows.length})</h2>
+    <div class="card" style="padding:0;overflow:auto">
+      <table><thead><tr><th>Direction</th><th>Number</th><th>Status</th><th>Topic</th><th>Duration</th><th>Time</th><th></th></tr></thead>
+      <tbody>${rows.map(c=>`<tr>
+        <td><span class="pill ${c.direction==='outbound'?'warn':'ok'}">${c.direction||''}</span></td>
+        <td>${c.direction==='outbound'?c.to:c.from}</td>
+        <td>${c.status||''}</td><td>${c.query_label||''}</td>
+        <td>${c.duration||0}s</td><td class="muted">${c.started_ist||''}</td>
+        <td><button class="btn ghost" onclick="showCall(${c.id})">Detail</button></td>
+      </tr>`).join('') || '<tr><td colspan="7" class="muted">Koi call nahi</td></tr>'}</tbody></table>
+    </div>
+    <div id="call-detail"></div>`;
+}
+async function showCall(id){
+  const box = document.getElementById('call-detail');
+  box.innerHTML = '<p class="muted">load…</p>';
+  try{
+    const d = await api('/api/mcp/call/'+id);
+    const c = d.call || {};
+    box.innerHTML = `
+      <h2>Call #${c.id} — ${c.direction}</h2>
+      <div class="split">
+        <div class="card">
+          <div class="row"><span class="pill">${c.status||''}</span><span class="pill">${c.query_label||''}</span>
+            <span class="pill">${c.duration_label||''}</span></div>
+          <p class="muted">${c.from||''} → ${c.to||''} · ${c.started_ist||''}</p>
+          <h2 style="margin:10px 0 6px">Summary</h2><div class="mono">${c.summary||'—'}</div>
+          <h2 style="margin:10px 0 6px">Transcript</h2><div class="mono">${(c.transcript||'—')}</div>
+        </div>
+        <div class="card">
+          <h2 style="margin-top:0">Recording</h2>
+          <div class="mono">${c.recording_url||'—'}</div>
+          <h2>Instruction</h2><div class="mono">${c.instruction||'—'}</div>
+        </div>
+      </div>`;
+  }catch(e){ box.innerHTML = `<div class="card"><b>Error:</b> ${e.message}</div>`; }
+}
+
+/* ---------------- enquiries ---------------- */
+async function renderEnq(){
+  const data = await api('/api/enquiries?group='+state.enqGroup);
+  const rows = data.enquiries || [];
+  document.getElementById('view').innerHTML = `
+    <h2>Enquiries (${rows.length})</h2>
+    <div class="row" style="margin-bottom:10px">
+      <button class="btn ${state.enqGroup==='app'?'':'ghost'}" onclick="state.enqGroup='app';go('enq')">App se aayi</button>
+      <button class="btn ${state.enqGroup==='call'?'':'ghost'}" onclick="state.enqGroup='call';go('enq')">Call se aayi</button>
+      <button class="btn ${state.enqGroup==='all'?'':'ghost'}" onclick="state.enqGroup='all';go('enq')">Sab</button>
+    </div>
+    <div class="card" style="padding:0;overflow:auto">
+      <table><thead><tr><th>Name</th><th>Phone</th><th>Source</th><th>Query</th><th>Status</th><th>Time</th></tr></thead>
+      <tbody>${rows.map(e=>`<tr>
+        <td>${e.name||'—'}</td><td>${e.phone||''}</td>
+        <td><span class="pill">${e.source||''}</span></td>
+        <td>${(e.query||'').slice(0,90)}</td>
+        <td><span class="pill ${e.status==='answered'?'ok':'warn'}">${e.status||''}</span></td>
+        <td class="muted">${e.created_ist||e.created_at||''}</td>
+      </tr>`).join('') || '<tr><td colspan="6" class="muted">Koi enquiry nahi</td></tr>'}</tbody></table>
+    </div>`;
+}
+
+/* ---------------- plan ---------------- */
+async function renderPlan(){
+  const data = await api('/api/mcp/plan');
+  const items = data.items || [];
+  document.getElementById('view').innerHTML = `
+    <h2>Outbound plan (${items.length})</h2>
+    <div class="row" style="margin-bottom:10px">
+      <button class="btn" onclick="planAi()">Plan AI</button>
+      <button class="btn ghost" onclick="go('plan')">Refresh</button>
+      <button class="btn ghost" onclick="window.open('/local/export/plan.csv')">Export CSV</button>
+    </div>
+    <div class="card" style="padding:0;overflow:auto">
+      <table><thead><tr><th>Name</th><th>Phone</th><th>Topic</th><th>Priority</th><th>Status</th><th>Instruction</th><th></th></tr></thead>
+      <tbody>${items.map(p=>`<tr>
+        <td>${p.name||'—'}</td><td>${p.phone||''}</td><td>${p.query_label||p.query_type||''}</td>
+        <td>${p.priority||0}</td>
+        <td><span class="pill ${p.status==='pending'?'warn':'ok'}">${p.status||''}</span></td>
+        <td class="muted">${(p.answer_text||'').slice(0,110)}</td>
+        <td><button class="btn" onclick="callItem(${p.id}, ${JSON.stringify(p.name||'').replace(/"/g,'&quot;')})">Call</button></td>
+      </tr>`).join('') || '<tr><td colspan="7" class="muted">Plan khaali — Plan AI dabayein</td></tr>'}</tbody></table>
+    </div>`;
+}
+async function planAi(){
+  try{
+    const r = await api('/api/mcp/plan/ai', {method:'POST', body: JSON.stringify({limit:40})});
+    toast(`Plan AI: ${r.created||0} naye, ${r.updated||0} update, MCP ${r.mcp_used||0}`);
+    go('plan');
+  }catch(e){ toast('Plan AI fail: '+e.message); }
+}
+async function callItem(itemId, name){
+  let prompt = '';
+  try{
+    const p = await api('/api/mcp/prompt', {method:'POST', body: JSON.stringify({item_id: itemId})});
+    prompt = p.prompt || '';
+  }catch(e){ toast('Prompt nahi bana: '+e.message); }
+  const text = window.prompt('Within-call instruction (edit kar sakte hain):', prompt);
+  if (text === null) return;
+  if (!text.trim()) { toast('Bina prompt ke call nahi jayegi'); return; }
+  try{
+    const r = await api('/api/mcp/outbound', {method:'POST',
+      body: JSON.stringify({item_id: itemId, instruction: text.trim()})});
+    toast(r.dry_run ? 'Dry run: payload ready (display ID '+(r.payload?.user_config?.user_phone_number?'ok':'')+')'
+                    : 'Call shuru: '+(r.call_uuid||r.call_id||''));
+    go('plan');
+  }catch(e){ toast('Call fail: '+e.message); }
+}
+
+/* ---------------- MCP ---------------- */
+async function renderMcp(){
+  const s = await api('/api/mcp/status');
+  const chip = (ok,label) => `<span class="pill ${ok?'ok':'warn'}">${label}</span>`;
+  document.getElementById('view').innerHTML = `
+    <h2>MCP bridge</h2>
+    <div class="card">
+      <div class="row">
+        ${chip(s.samvaad?.reachable, 'Samvaad '+(s.samvaad?.agents||0)+' agent')}
+        ${chip(s.mcp?.reachable, 'rgt-mcp')}
+        ${chip(s.database?.ok, 'DB '+(s.database?.calls||0)+' calls')}
+        <span class="pill">Display ID: ${s.caller_id||'—'}</span>
+        <span class="pill ${s.dry_run?'warn':'ok'}">${s.dry_run?'dry run':'live'}</span>
+      </div>
+      ${s.mcp?.error ? `<p class="mono" style="margin-top:10px">mcp error: ${s.mcp.error}</p>`:''}
+    </div>
+    <h2>Calls</h2>
+    <div id="mcp-calls" class="card" style="padding:0;overflow:auto"></div>`;
+  const data = await api('/api/mcp/calls');
+  document.getElementById('mcp-calls').innerHTML = `
+    <table><thead><tr><th>Direction</th><th>Number</th><th>Status</th><th>Started</th></tr></thead>
+    <tbody>${(data.items||[]).map(c=>`<tr>
+      <td><span class="pill ${c.direction==='outbound'?'warn':'ok'}">${c.direction}</span></td>
+      <td>${c.direction==='outbound'?c.to_number:c.from_number}</td>
+      <td>${c.status||''}</td><td class="muted">${c.started_at||''}</td></tr>`).join('')
+      || '<tr><td colspan="4" class="muted">Koi call nahi</td></tr>'}</tbody></table>`;
+}
+
+/* ---------------- KB training ---------------- */
+async function renderKb(){
+  const data = await api('/api/kb/drafts');
+  const rows = data.items || [];
+  document.getElementById('view').innerHTML = `
+    <h2>KB drafts (${rows.length})</h2>
+    <div class="row" style="margin-bottom:10px">
+      <button class="btn" onclick="pickAndUpload('kb-pdf','pdf')">PDF upload</button>
+      <button class="btn ghost" onclick="pickAndUpload('kb-csv','csv')">CSV/XLSX upload</button>
+      <button class="btn ghost" onclick="pickAndUpload('audio','audio')">Audio upload</button>
+      <button class="btn ghost" onclick="go('kb')">Refresh</button>
+    </div>
+    <div class="card" style="padding:0;overflow:auto">
+      <table><thead><tr><th>Category</th><th>Question</th><th>Answer</th><th></th></tr></thead>
+      <tbody>${rows.map(d=>`<tr>
+        <td><span class="pill">${d.category||''}</span></td>
+        <td>${d.question||''}</td>
+        <td class="muted">${(d.answer||'').slice(0,120)}</td>
+        <td class="row">
+          <button class="btn" onclick="kbAct(${d.id},'approve')">Live</button>
+          <button class="btn ghost" onclick="kbAct(${d.id},'reject')">Hatao</button>
+        </td></tr>`).join('') || '<tr><td colspan="4" class="muted">Koi draft nahi</td></tr>'}</tbody></table>
+    </div>`;
+}
+async function kbAct(id, action){
+  try{ await api(`/api/kb/drafts/${id}/${action}`, {method:'POST', body:'{}'});
+    toast(action==='approve'?'Live ho gaya':'Hata diya'); go('kb');
+  }catch(e){ toast('Fail: '+e.message); }
+}
+async function pickAndUpload(kind, mode){
+  try{
+    const fd = new FormData(); fd.append('mode', mode);
+    const pick = await fetch('/local/pick-file', {method:'POST', body: fd}).then(r=>r.json());
+    if (!pick.ok) { toast(pick.error || 'file nahi chuni'); return; }
+    const blob = await fetch('file:///'+pick.path.replace(/\\/g,'/')).then(r=>r.blob()).catch(()=>null);
+    if (!blob) { toast('File padhi nahi ja saki — browser se upload karein'); return; }
+    const up = new FormData(); up.append('file', blob, pick.path.split(/[\\/]/).pop());
+    const res = await fetch('/local/upload/'+kind, {method:'POST', body: up});
+    const data = await res.json();
+    toast('Upload: '+(data.drafts!==undefined? data.drafts+' drafts' : (data.ok?'ok':'fail')));
+    go('kb');
+  }catch(e){ toast('Upload fail: '+e.message); }
+}
+
+/* ---------------- users ---------------- */
+async function renderUsers(){
+  const data = await api('/api/users');
+  const rows = data.users || [];
+  document.getElementById('view').innerHTML = `
+    <h2>Users (${rows.length})</h2>
+    <div class="card" style="padding:0;overflow:auto">
+      <table><thead><tr><th>Username</th><th>Role</th><th>Created</th></tr></thead>
+      <tbody>${rows.map(u=>`<tr><td>${u.username}</td><td><span class="pill">${u.role}</span></td>
+        <td class="muted">${u.created_at||''}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Koi user nahi</td></tr>'}</tbody></table>
+    </div>`;
+}
+
+/* ---------------- settings ---------------- */
+async function renderSet(){
+  const i = state.info || {};
+  document.getElementById('view').innerHTML = `
+    <h2>Settings</h2>
+    <div class="split">
+      <div class="card">
+        <div class="label muted">Backend</div>
+        <p class="mono">${i.backend||''}</p>
+        <div class="label muted" style="margin-top:10px">System</div>
+        <p class="mono">${i.platform||''} · Python ${i.python||''} · ${i.host||''}</p>
+        <div class="row" style="margin-top:12px">
+          <button class="btn ghost" onclick="window.open('/local/export/calls.csv')">Calls CSV</button>
+          <button class="btn ghost" onclick="window.open('/local/export/enquiries.csv')">Enquiries CSV</button>
+          <button class="btn ghost" onclick="window.open('/local/export/plan.csv')">Plan CSV</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="label muted">Auto-refresh (30s)</div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn" onclick="toggleAuto()" id="auto-btn">${state.auto?'Band karein':'Chalu karein'}</button>
+        </div>
+        <div class="label muted" style="margin-top:14px">Keyboard shortcuts</div>
+        <p class="mono">1…8 = tabs · F5 = refresh · Ctrl+P = print</p>
+        <div class="label muted" style="margin-top:14px">Console ka raasta</div>
+        <p class="mono">App folder: ${i.port? 'http://127.0.0.1:'+i.port : ''}</p>
+      </div>
+    </div>`;
+}
+function toggleAuto(){
+  state.auto = !state.auto;
+  document.getElementById('chip-auto').textContent = 'auto-refresh: ' + (state.auto?'on':'off');
+  if (state.timer) { clearInterval(state.timer); state.timer=null; }
+  if (state.auto) state.timer = setInterval(()=>{ if(state.info.logged_in) go(state.tab); }, 30000);
+  go('set');
+}
+
+boot();
+</script>
+</body>
+</html>
