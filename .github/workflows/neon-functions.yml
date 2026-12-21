@@ -66,6 +66,9 @@ jobs:
       NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
       NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
       NEON_BRANCH_ID: ${{ vars.NEON_BRANCH_ID }}
+      # support function ke runtime env (repo se hi set honge)
+      LAMBDA_BASE_URL: ${{ vars.LAMBDA_BASE_URL || 'https://qtephrr6ootx7jzoosqjmecvoe0jrqlh.lambda-url.ap-southeast-2.on.aws' }}
+      VOICE_API_KEY: ${{ secrets.VOICE_API_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -103,11 +106,16 @@ jobs:
         if: needs.preflight.outputs.which == 'all' || needs.preflight.outputs.which == 'support'
         run: |
           set -o pipefail
-          if neon functions deploy "$SUPPORT_SLUG" --src "$SUPPORT_SRC"; then
+          ENV_ARGS=""
+          if [ -n "$LAMBDA_BASE_URL" ]; then ENV_ARGS="$ENV_ARGS --env LAMBDA_BASE_URL=$LAMBDA_BASE_URL"; fi
+          if [ -n "$VOICE_API_KEY" ]; then ENV_ARGS="$ENV_ARGS --env VOICE_API_KEY=$VOICE_API_KEY"; fi
+          echo "env args: $(echo "$ENV_ARGS" | sed 's/VOICE_API_KEY=[^ ]*/VOICE_API_KEY=***/')"
+
+          if neon functions deploy "$SUPPORT_SLUG" --src "$SUPPORT_SRC" $ENV_ARGS; then
             echo "deployed $SUPPORT_SLUG (functions)"
           else
             echo "plural subcommand fail — singular try kar rahe hain"
-            neon function deploy "$SUPPORT_SLUG" --src "$SUPPORT_SRC"
+            neon function deploy "$SUPPORT_SLUG" --src "$SUPPORT_SRC" $ENV_ARGS
           fi
 
       - name: Deploy lambda-sync
