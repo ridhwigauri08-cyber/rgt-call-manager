@@ -111,6 +111,23 @@ VALUES
  'Aapka mobile number se khata dekh leta hoon — naam confirm karke hisaab bata dunga.',
  'Mobile se khata dekh rahe hain.', 'khata,account,mobile', 9, 1, now(), now()),
 
+-- ============================== documents / account =======================
+('samvaad', 'documents', 'get_info', 'registry ke liye kya chahiye',
+ 'Registry ke liye chahiye: sale deed, khatauni, naksha, NOC, Aadhaar card, PAN card aur do photo. Poora set office team taiyar kar deti hai.',
+ 'Sale deed, khatauni, naksha, NOC, Aadhaar, PAN, photo.', 'registry,document,kagaz,रजिस्ट्री,कागज', 10, 1, now(), now()),
+
+('samvaad', 'documents', 'get_info', 'registry kab hoti hai',
+ 'Documents jama karne ke 15 din ke andar registry sub-registrar office me ho jati hai. Stamp duty aur registration charge alag lagta hai.',
+ '15 din me registry, stamp duty alag.', 'registry,kab,stamp duty,रजिस्ट्री', 9, 1, now(), now()),
+
+('samvaad', 'documents', 'get_info', 'kya documents lagenge',
+ 'Aadhaar, PAN, khatauni, naksha, NOC aur sale deed — yeh chahiye. Registry ke samay do photo bhi lagti hain.',
+ 'Aadhaar, PAN, khatauni, naksha, NOC, sale deed.', 'document,kya,lagenge,कागज,दस्तावेज', 9, 1, now(), now()),
+
+('samvaad', 'account', 'account_info', 'mera balance kitna hai',
+ 'Account code (KB- se shuru) ya mobile number batayein — main total quintal, amount, paid aur balance bata dunga.',
+ 'Account code ya mobile batayein.', 'balance,bakaya,baaki,बकाया,खाता', 10, 1, now(), now()),
+
 -- ================================ lead / farmer ==========================
 ('samvaad', 'lead', 'save_lead', 'naya lead kaise bane',
  'Naam, mobile number, fasal aur kitne quintal — yeh char cheezein batane par lead ban jata hai, team baad me call karti hai.',

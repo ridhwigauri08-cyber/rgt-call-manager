@@ -11,6 +11,7 @@ jawab (DynamoDB) use karta hai — support chat kabhi block nahi hota.
 """
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 
@@ -25,7 +26,7 @@ def _key():
 
 def _timeout():
     try:
-        return float(os.environ.get('SUPPORT_FN_TIMEOUT') or 2.5)
+        return float(os.environ.get('SUPPORT_FN_TIMEOUT') or 6.0)
     except ValueError:
         return 2.5
 
@@ -49,11 +50,19 @@ def ask(question, phone='', top=3):
     if key:
         request.add_header('Authorization', 'Bearer ' + key)
 
-    try:
-        with urllib.request.urlopen(request, timeout=_timeout()) as response:
-            data = json.loads(response.read().decode('utf-8'))
-    except Exception as exc:  # network, timeout, JSON — sab par fallback
-        print('support_fn ask fail:', repr(exc))
+    data = None
+    last_error = None
+    for attempt in range(2):   # Neon cold start ke liye ek retry
+        try:
+            with urllib.request.urlopen(request, timeout=_timeout()) as response:
+                data = json.loads(response.read().decode('utf-8'))
+            break
+        except Exception as exc:
+            last_error = exc
+            if attempt == 0:
+                time.sleep(1.5)
+    if data is None:
+        print('support_fn ask fail:', repr(last_error))
         return None
 
     if not isinstance(data, dict) or not data.get('answered'):

@@ -31,7 +31,29 @@ const pool = new Pool({
 const STOPWORDS = new Set([
   "hai", "ka", "ki", "ke", "ko", "me", "mein", "se", "par", "aur", "the",
   "a", "an", "of", "for", "is", "to", "kya", "hota", "hoti", "kitna", "kitne",
+  "kar", "karna", "karo", "bata", "batao", "bataye", "mujhe", "mera", "meri",
+  "ho", "hoga", "hogi", "kab", "kahan", "kaise", "please", "sir", "ji",
+  "है", "का", "की", "के", "को", "में", "से", "पर", "और", "क्या", "कर",
 ]);
+
+// sawaal ka mudda — category boost ke liye
+const INTENTS: Record<string, string[]> = {
+  price: ["rate", "bhav", "daam", "kimat", "price", "भाव", "दाम", "कीमत", "रेट"],
+  payment: ["payment", "paisa", "bhugtan", "kist", "emi", "भुगतान", "पैसा", "किस्त"],
+  documents: ["registry", "document", "kagaz", "naksha", "रजिस्ट्री", "कागज", "दस्तावेज"],
+  availability: ["available", "possession", "plot", "उपलब्ध", "प्लॉट", "कब मिलेगा"],
+  location: ["kahan", "address", "timing", "pata", "कहाँ", "पता", "समय", "टाइमिंग"],
+  receipt: ["rasid", "token", "receipt", "रसीद", "टोकन"],
+  account: ["account", "khata", "balance", "खाता", "बकाया"],
+};
+
+function intentOf(text: string): string {
+  const hay = (text || "").toLowerCase();
+  for (const [category, words] of Object.entries(INTENTS)) {
+    if (words.some((w) => hay.includes(w))) return category;
+  }
+  return "";
+}
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -80,17 +102,37 @@ async function rank(question: string) {
   );
 
   const wanted = tokens(question);
+  const intent = intentOf(question);
+
   const scored = rows
     .map((row) => {
-      const hay = tokens(
-        `${row.question ?? ""} ${row.answer ?? ""} ${row.tags ?? ""} ${row.category ?? ""}`,
-      );
-      let overlap = 0;
-      for (const word of wanted) if (hay.has(word)) overlap += 1;
-      const relevance = overlap * 10;
-      // ek aam shabd par jawab nahi — kam se kam 2 match
-      if (relevance < 20) return { ...row, score: 0 };
-      return { ...row, score: relevance + (row.priority ?? 0) };
+      const qTokens = tokens(row.question ?? "");
+      const aTokens = tokens(row.answer ?? "");
+      const tTokens = tokens(row.tags ?? "");
+
+      let qHits = 0;
+      let aHits = 0;
+      let tHits = 0;
+      for (const word of wanted) {
+        if (qTokens.has(word)) qHits += 1;
+        if (aTokens.has(word)) aHits += 1;
+        if (tTokens.has(word)) tHits += 1;
+      }
+
+      // sawaal ke shabd > tags > jawab ke shabd
+      let score = qHits * 30 + tHits * 18 + aHits * 8;
+
+      // mudda match: usi category ki entry aage
+      if (intent && (row.category ?? "") === intent) score += 22;
+
+      // do alag shabd match na hon to jawab nahi (ek aam shabd par galat jawab na jaye)
+      const distinct = qHits + tHits;
+      if (distinct < 1) score = 0;
+      const intentHit = Boolean(intent) && (row.category ?? "") === intent;
+      if (distinct === 1 && qHits === 0 && !intentHit) score = Math.min(score, 12);
+
+      if (score < 20) return { ...row, score: 0 };
+      return { ...row, score: score + (row.priority ?? 0) };
     })
     .filter((row) => row.score > 0)
     .sort((a, b) => b.score - a.score);
@@ -162,6 +204,7 @@ export default {
         answer: best.answer ?? "",
         source: best.source ?? "",
         category: best.category ?? "",
+        intent: intentOf(question),
         score: best.score,
         alternatives: matches.slice(1, top).map((row) => ({
           question: row.question,
