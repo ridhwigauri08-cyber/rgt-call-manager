@@ -239,13 +239,28 @@ def pick_file(mode: str = Form("any")):
 
 @app.post("/local/upload/{kind}")
 async def local_upload(kind: str, request: Request):
-    """Local file ko backend par bhejna (KB PDF / audio)."""
+    """Local file ko backend par bhejna (KB PDF/CSV / audio).
+
+    Do tareeke: `path` (Windows ka local path, console khud padhta hai) ya
+    `file` (browser upload).
+    """
     form = await request.form()
-    upload = form.get("file")
-    if not isinstance(upload, UploadFile):
-        return JSONResponse({"ok": False, "error": "file chahiye"}, status_code=400)
-    content = await upload.read()
-    name = upload.filename or "upload.bin"
+    path_value = str(form.get("path") or "").strip()
+    content = b""
+    name = ""
+
+    if path_value:
+        candidate = Path(path_value)
+        if not candidate.is_file():
+            return JSONResponse({"ok": False, "error": f"file nahi mili: {path_value}"}, status_code=400)
+        content = candidate.read_bytes()
+        name = candidate.name
+    else:
+        upload = form.get("file")
+        if not isinstance(upload, UploadFile):
+            return JSONResponse({"ok": False, "error": "path ya file chahiye"}, status_code=400)
+        content = await upload.read()
+        name = upload.filename or "upload.bin"
 
     if kind == "kb-pdf":
         path = "/api/kb/train/pdf"
