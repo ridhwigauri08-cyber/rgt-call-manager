@@ -300,6 +300,7 @@ def main() -> None:
 
     try:
         import uvicorn
+        import uvicorn.logging  # noqa: F401  (frozen build me formatter class)
     except Exception as exc:
         fatal(f"uvicorn load nahi hua: {exc!r}")
         return
@@ -311,8 +312,11 @@ def main() -> None:
     print(f"RGT Call Manager Console -> http://127.0.0.1:{PORT}  (backend: {BACKEND})")
 
     try:
+        # log_config=None zaroori hai: exe me uvicorn ka dictConfig
+        # ("Unable to configure formatter 'default'") fail karta hai
         uvicorn.run(app, host="127.0.0.1", port=PORT,
-                    log_level="warning" if not getattr(sys, "frozen", False) else "critical")
+                    log_config=None, access_log=False,
+                    log_level="warning")
         log("server band hua (normal)")
     except Exception as exc:
         fatal(f"server crash: {exc!r}")

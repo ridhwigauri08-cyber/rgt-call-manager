@@ -9,7 +9,10 @@ for pkg in ("uvicorn", "fastapi", "starlette", "anyio", "h11", "multipart", "cli
         hidden += collect_submodules(pkg)
     except Exception:
         pass
-hidden += ["tkinter", "tkinter.filedialog", "email.mime.multipart", "email.mime.text"]
+hidden += ["tkinter", "tkinter.filedialog", "email.mime.multipart", "email.mime.text",
+           "uvicorn.logging", "uvicorn.config", "uvicorn.server",
+           "uvicorn.protocols.http.h11_impl", "uvicorn.protocols.websockets.auto",
+           "uvicorn.lifespan.on", "uvicorn.loops.asyncio"]
 
 a = Analysis(
     ['app.py'],
