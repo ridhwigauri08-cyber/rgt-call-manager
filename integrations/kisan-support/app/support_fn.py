@@ -24,6 +24,13 @@ def _key():
     return str(os.environ.get('SUPPORT_FN_KEY') or '')
 
 
+LAST_ERROR = ""
+
+
+def last_error() -> str:
+    return LAST_ERROR
+
+
 def _timeout():
     try:
         return float(os.environ.get('SUPPORT_FN_TIMEOUT') or 6.0)
@@ -62,6 +69,8 @@ def ask(question, phone='', top=3):
             if attempt == 0:
                 time.sleep(1.5)
     if data is None:
+        global LAST_ERROR
+        LAST_ERROR = str(last_error)[:300]
         print('support_fn ask fail:', repr(last_error))
         return None
 
@@ -77,13 +86,40 @@ def ask(question, phone='', top=3):
     }
 
 
-def health():
-    """Deploy check — function zinda hai ya nahi."""
+def health(question: str = "mandi ka timing kya hai"):
+    """Deploy check — Neon function ko asli sawaal bhej kar poora sach dikhao."""
     base = _url()
+    info = {
+        'configured': bool(base),
+        'url': base[:60] + ('…' if len(base) > 60 else ''),
+        'key_set': bool(_key()),
+        'timeout': _timeout(),
+        'question': question,
+    }
     if not base:
-        return {'configured': False}
+        info['ok'] = False
+        info['error'] = 'SUPPORT_FN_URL set nahi hai (Lambda -> Environment)'
+        return info
+
+    payload = json.dumps({'question': question, 'phone': '', 'top': 1}).encode('utf-8')
+    request = urllib.request.Request(base, data=payload, method='POST')
+    request.add_header('Content-Type', 'application/json')
+    key = _key()
+    if key:
+        request.add_header('Authorization', 'Bearer ' + key)
     try:
-        with urllib.request.urlopen(base, timeout=_timeout()) as response:
-            return {'configured': True, 'ok': True, 'body': json.loads(response.read().decode())}
+        with urllib.request.urlopen(request, timeout=max(_timeout(), 10.0)) as response:
+            raw = response.read().decode('utf-8', 'replace')
+            info.update({'ok': True, 'status': response.status, 'body': raw[:400]})
+            try:
+                parsed = json.loads(raw)
+                info['answered'] = bool(parsed.get('answered'))
+                info['engine'] = 'neon_function' if parsed.get('answered') else 'none'
+            except Exception:
+                info['answered'] = False
+    except urllib.error.HTTPError as exc:
+        info.update({'ok': False, 'status': exc.code,
+                     'error': exc.read().decode('utf-8', 'replace')[:300]})
     except Exception as exc:
-        return {'configured': True, 'ok': False, 'error': repr(exc)[:200]}
+        info.update({'ok': False, 'error': repr(exc)[:300]})
+    return info

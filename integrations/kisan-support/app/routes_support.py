@@ -94,6 +94,7 @@ def answer(ctx):
         'engine': 'none',
         'question': question,
         'note': 'Jawab nahi mila — app query darj kar sakti hai (/voice/query)',
+        'support_error': support_fn.last_error() or '',
     })
 
 
