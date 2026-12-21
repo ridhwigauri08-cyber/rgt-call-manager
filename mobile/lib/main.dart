@@ -5,18 +5,18 @@ import 'screens.dart';
 
 void main() => runApp(const RgtApp());
 
-// AI-matrix palette
-const kMatrixBg = Color(0xFF06110C);      // background
-const kMatrixBg2 = Color(0xFF0A1B13);     // gradient end
-const kCardDark = Color(0xFF0E2119);      // cards
-const kNeon = Color(0xFF25D97C);          // accent
-const kNeonDim = Color(0xFF8FD9B4);
+// Call-center palette: navy-blue base + amber/orange + white
+const kMatrixBg = Color(0xFF0A1622);      // deep navy-blue
+const kMatrixBg2 = Color(0xFF102636);     // gradient end (blue-green)
+const kCardDark = Color(0xFF132B3D);      // cards
+const kNeon = Color(0xFFFF8A1F);          // primary accent (orange)
+const kNeonDim = Color(0xFFFFC46B);       // soft amber
 const kBrandNavy = kMatrixBg;
-const kBrandAmber = Color(0xFFF2B33D);
-const kBrandTeal = kNeon;
-const kGreen = kNeon;
+const kBrandAmber = Color(0xFFFFB020);    // yellow-amber
+const kBrandTeal = Color(0xFF2E86C1);     // blue feel
+const kGreen = Color(0xFF35D07F);
 const kRed = Color(0xFFFF5C5C);
-const kTextDim = Color(0xFFA9CBBB);
+const kTextDim = Color(0xFFB9CBDA);
 
 /// Logo — asset na mile to RGT monogram dikhta hai (kabhi khaali nahi).
 class RgtLogo extends StatelessWidget {
@@ -62,10 +62,10 @@ class RgtApp extends StatelessWidget {
         brightness: Brightness.dark,
         colorScheme: const ColorScheme.dark(
           primary: kNeon,
-          onPrimary: Color(0xFF02150C),
+          onPrimary: Color(0xFF1A1004),
           secondary: kNeonDim,
           surface: kCardDark,
-          onSurface: Color(0xFFF2FFF8),
+          onSurface: Color(0xFFFFFFFF),
         ),
         scaffoldBackgroundColor: kMatrixBg,
         canvasColor: kMatrixBg,
@@ -80,14 +80,14 @@ class RgtApp extends StatelessWidget {
         ),
         appBarTheme: const AppBarTheme(
           backgroundColor: kMatrixBg,
-          foregroundColor: Color(0xFFF2FFF8),
+          foregroundColor: Color(0xFFFFFFFF),
           centerTitle: false,
           elevation: 0,
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
             backgroundColor: kNeon,
-            foregroundColor: const Color(0xFF02150C),
+            foregroundColor: const Color(0xFF1A1004),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),
@@ -96,14 +96,14 @@ class RgtApp extends StatelessWidget {
         ),
         dividerTheme: DividerThemeData(color: kNeon.withAlpha(20)),
         textTheme: const TextTheme(
-          bodyMedium: TextStyle(color: Color(0xFFEAFBF2)),
+          bodyMedium: TextStyle(color: Color(0xFFFFFFFF)),
           bodySmall: TextStyle(color: kTextDim),
         ),
         navigationBarTheme: NavigationBarThemeData(
-          backgroundColor: const Color(0xFF061710),
+          backgroundColor: const Color(0xFF0D1F2E),
           indicatorColor: kNeon.withAlpha(40),
           labelTextStyle: WidgetStatePropertyAll(
-            TextStyle(fontSize: 11, color: Color(0xFFCFEEDD)),
+            TextStyle(fontSize: 11, color: Color(0xFFD7E6F2)),
           ),
         ),
       ),
@@ -376,32 +376,21 @@ class MatrixBackground extends StatelessWidget {
 }
 
 class _MatrixPainter extends CustomPainter {
-  static const glyphs = ['0', '1', 'र', 'ग', 'ट', 'म', '₹', '#'];
-
   @override
   void paint(Canvas canvas, Size size) {
-    final grid = Paint()
-      ..color = kNeon.withAlpha(10)
-      ..strokeWidth = 1;
-    for (double x = 0; x < size.width; x += 28) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
-    }
-    for (double y = 0; y < size.height; y += 28) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
-    }
-    final text = Paint()..color = kNeon.withAlpha(22);
-    for (double x = 10; x < size.width; x += 56) {
-      for (double y = 20; y < size.height; y += 96) {
-        final tp = TextPainter(
-          text: TextSpan(
-            text: glyphs[((x ~/ 56) + (y ~/ 96)) % glyphs.length],
-            style: TextStyle(color: text.color, fontSize: 12, fontWeight: FontWeight.w700),
-          ),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        tp.paint(canvas, Offset(x, y));
-      }
-    }
+    final blue = Paint()
+      ..shader = RadialGradient(
+        colors: [const Color(0xFF2E86C1).withAlpha(30), Colors.transparent],
+      ).createShader(Rect.fromCircle(
+          center: Offset(size.width * 0.8, size.height * 0.08), radius: size.width * 0.9));
+    canvas.drawRect(Offset.zero & size, blue);
+
+    final amber = Paint()
+      ..shader = RadialGradient(
+        colors: [const Color(0xFFFF8A1F).withAlpha(24), Colors.transparent],
+      ).createShader(Rect.fromCircle(
+          center: Offset(size.width * 0.1, size.height * 0.88), radius: size.width * 0.85));
+    canvas.drawRect(Offset.zero & size, amber);
   }
 
   @override
