@@ -1,5 +1,9 @@
 # Neon Function — `answer-support-questions`
 
+> **Slug:** deploy ke waqt slug `supportanswers` rakhein.
+> Neon rule: 1-20 lowercase letters + digits, **hyphen nahi** — isliye
+> `answer-support-questions` slug invalid hai (folder ka naam alag hai).
+
 KB (`kb_entries`) se support sawaalon ka jawab deta hai. Jawab na mile to
 `enquiries` me **open query** darj kar deta hai (team follow-up ke liye).
 

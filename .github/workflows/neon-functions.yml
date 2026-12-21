@@ -22,10 +22,12 @@ concurrency:
   group: neon-functions
   cancel-in-progress: false
 
+# Neon slug rule: 1-20 lowercase letters + digits, koi hyphen nahi.
+# Repo variable se override kar sakte hain (agar purana function ka slug alag hai).
 env:
-  SUPPORT_SLUG: answer-support-questions
+  SUPPORT_SLUG: ${{ vars.SUPPORT_FN_SLUG || 'supportanswers' }}
   SUPPORT_SRC: neon-functions/answer-support-questions/index.ts
-  SYNC_SLUG: lambda-sync
+  SYNC_SLUG: ${{ vars.SYNC_FN_SLUG || 'lambdasync' }}
   SYNC_SRC: neon-functions/sync-function/lambda-sync.ts
 
 jobs:

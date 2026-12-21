@@ -12,11 +12,11 @@ import { defineConfig } from "@neon/config/v1";
 export default defineConfig({
   functions: {
     // naya — support chat answer engine
-    "answer-support-questions": {
+    "supportanswers": {
       src: "neon-functions/answer-support-questions/index.ts",
     },
 
     // purana — khatabook/lambda sync (apne repo ka path yahan rakhein)
-    // "lambda-sync": { src: "functions/lambda-sync.ts" },
+    // "lambdasync": { src: "functions/lambda-sync.ts" },
   },
 });
