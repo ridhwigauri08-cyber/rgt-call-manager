@@ -1445,7 +1445,9 @@ class _McpTabState extends State<McpTab> {
     if (instruction == null) return;
     final trimmed = instruction.trim();
     if (trimmed.isEmpty) {
-      _toast('Pehle prompt banayein — call bina prompt ke nahi jayegi');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Pehle prompt banayein — bina prompt ke call nahi jayegi')));
       return;
     }
     try {
