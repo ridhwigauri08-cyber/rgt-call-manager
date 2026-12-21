@@ -18,6 +18,7 @@ Env:
 from __future__ import annotations
 
 import csv
+import http.cookiejar
 import io
 import json
 import os
@@ -85,9 +86,16 @@ def free_port(start: int) -> int:
 
 app = FastAPI(title="RGT Call Manager Console", docs_url=None, redoc_url=None)
 
-# cookie jar: backend ka session cookie console ke paas rehta hai
-COOKIE: dict[str, str] = {}
+# cookie jar: backend ka session cookie console ke paas rehta hai.
+# CookieJar zaroori hai — login 303 redirect deta hai aur urllib redirect ke
+# beech wala Set-Cookie chhod deta hai; cookiejar use pakad leta hai.
+JAR = http.cookiejar.CookieJar()
+OPENER = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(JAR))
 LAST_ERROR = ""
+
+
+def cookie_count() -> int:
+    return len(JAR)
 
 
 # ------------------------------------------------------------------ helpers
@@ -120,24 +128,13 @@ def backend_call(method: str, path: str, body: dict | None = None,
         data = b"".join(parts)
         headers["Content-Type"] = f"multipart/form-data; boundary={boundary}"
 
-    if COOKIE.get("value"):
-        headers["Cookie"] = COOKIE["value"]
-
     request = urllib.request.Request(url, data=data, method=method, headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            for key in ("set-cookie",):
-                raw = response.headers.get(key)
-                if raw:
-                    COOKIE["value"] = raw.split(";")[0]
+        # OPENER cookiejar ke saath — redirect ke beech ke Set-Cookie bhi pakadta hai
+        with OPENER.open(request, timeout=timeout) as response:
             return response.status, response.read(), response.headers.get("content-type", "application/json")
     except urllib.error.HTTPError as exc:
-        raw = exc.read()
-        for key in ("set-cookie",):
-            header = exc.headers.get(key) if exc.headers else None
-            if header:
-                COOKIE["value"] = header.split(";")[0]
-        return exc.code, raw, "application/json"
+        return exc.code, exc.read(), "application/json"
     except Exception as exc:
         LAST_ERROR = repr(exc)[:300]
         return 0, json.dumps({"ok": False, "error": f"backend se baat nahi hui: {LAST_ERROR}"}).encode(), "application/json"
@@ -173,7 +170,7 @@ def local_info():
         "platform": platform.platform(),
         "python": sys.version.split()[0],
         "backend": BACKEND,
-        "logged_in": bool(COOKIE.get("value")),
+        "logged_in": cookie_count() > 0,
         "host": socket.gethostname(),
         "last_error": LAST_ERROR,
         "port": PORT,
@@ -195,19 +192,19 @@ async def local_login(request: Request):
 
     status, data, _ = backend_call("POST", "/login",
                                    form={"username": username, "password": password})
-    # backend 303 (redirect) ya 200 deta hai success par, aur Set-Cookie bhejta hai
-    if status in (200, 302, 303) and COOKIE.get("value"):
-        return {"ok": True, "user": username}
+    # backend 303 (redirect) par Set-Cookie bhejta hai; cookiejar usse pakad leta hai
+    if cookie_count() > 0:
+        return {"ok": True, "user": username, "cookies": cookie_count()}
     if status in (200, 302, 303):
-        return JSONResponse({"ok": False, "error": "cookie nahi mili — backend check karein"},
-                            status_code=401)
+        return JSONResponse({"ok": False, "error": "cookie nahi mili — backend check karein",
+                             "status": status}, status_code=401)
     return JSONResponse({"ok": False, "error": f"login fail (HTTP {status})",
                          "detail": data.decode("utf-8", "replace")[:200]}, status_code=401)
 
 
 @app.post("/local/logout")
 def local_logout():
-    COOKIE.clear()
+    JAR.clear()
     return {"ok": True}
 
 
