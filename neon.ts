@@ -2,21 +2,20 @@
  * Neon Functions config — `neon deploy` isi ko padhta hai.
  *
  * ZAROORI: agar project me pehle se neon.ts hai (khatabook sync function ke liye),
- * to isko replace NA karein — purane file me sirf "answer-support-questions" wali
- * entry add karein. Replace karne se sync function deploy se gayab ho jata hai.
+ * to isko replace NA karein — purane file me sirf nayi entry add karein.
  *
- * Neeche dono functions ka merged example hai.
+ * Neon CLI `src` key nahi maanta (warning: unknown key "src") — source path
+ * deploy command ke `--src` flag se jaata hai. Isliye yahan sirf naam likhe hain.
+ *
+ * Deploy:
+ *   neon functions deploy supportanswers --src neon-functions/answer-support-questions/index.ts
+ *   neon functions deploy lambdasync     --src neon-functions/sync-function/lambda-sync.ts
  */
 import { defineConfig } from "@neon/config/v1";
 
 export default defineConfig({
   functions: {
-    // naya — support chat answer engine
-    "supportanswers": {
-      src: "neon-functions/answer-support-questions/index.ts",
-    },
-
-    // purana — khatabook/lambda sync (apne repo ka path yahan rakhein)
-    // "lambdasync": { src: "functions/lambda-sync.ts" },
+    supportanswers: {},
+    // lambdasync: {},   // khatabook repo me hai — wahan se deploy hota hai
   },
 });
