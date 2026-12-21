@@ -139,10 +139,14 @@ async function doLogin(){
   const u = document.getElementById('u').value.trim();
   const p = document.getElementById('p').value;
   try {
-    const res = await fetch('/api/auth/login', {method:'POST',
+    const res = await fetch('/local/login', {method:'POST',
       headers:{'Content-Type':'application/x-www-form-urlencoded'},
       body:new URLSearchParams({username:u, password:p})});
-    if (!res.ok) throw new Error('login fail (HTTP '+res.status+')');
+    if (!res.ok) {
+      let msg = 'login fail (HTTP '+res.status+')';
+      try { const j = await res.json(); msg = j.error || msg; } catch(e){}
+      throw new Error(msg);
+    }
     toast('Login ho gaya');
     state.info.logged_in = true;
     const chip=document.getElementById('chip-backend'); chip.textContent='backend: online'; chip.className='chip ok';
@@ -150,7 +154,7 @@ async function doLogin(){
   } catch(e){ toast('Login fail: '+e.message); }
 }
 async function doLogout(){
-  try { await fetch('/api/auth/logout', {method:'POST'}); } catch(e){}
+  try { await fetch('/local/logout', {method:'POST'}); } catch(e){}
   state.info.logged_in=false; showLogin(); toast('Logout ho gaya');
 }
 

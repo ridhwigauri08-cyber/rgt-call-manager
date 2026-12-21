@@ -184,6 +184,33 @@ def local_info():
     }
 
 
+@app.post("/local/login")
+async def local_login(request: Request):
+    """Backend ka asli login (/login, form-encoded) — cookie console ke paas rehta hai."""
+    form = await request.form()
+    username = str(form.get("username") or "").strip()
+    password = str(form.get("password") or "")
+    if not username:
+        return JSONResponse({"ok": False, "error": "username chahiye"}, status_code=400)
+
+    status, data, _ = backend_call("POST", "/login",
+                                   form={"username": username, "password": password})
+    # backend 303 (redirect) ya 200 deta hai success par, aur Set-Cookie bhejta hai
+    if status in (200, 302, 303) and COOKIE.get("value"):
+        return {"ok": True, "user": username}
+    if status in (200, 302, 303):
+        return JSONResponse({"ok": False, "error": "cookie nahi mili — backend check karein"},
+                            status_code=401)
+    return JSONResponse({"ok": False, "error": f"login fail (HTTP {status})",
+                         "detail": data.decode("utf-8", "replace")[:200]}, status_code=401)
+
+
+@app.post("/local/logout")
+def local_logout():
+    COOKIE.clear()
+    return {"ok": True}
+
+
 @app.post("/local/pick-file")
 def pick_file(mode: str = Form("any")):
     """Windows ka native file dialog (tkinter se)."""
