@@ -1,0 +1,67 @@
+name: Keep alive
+
+# Render free instance 15 min inactivity par so jata hai (~50s cold start).
+# Yeh cron health endpoint ko ping karke service jagi rakhta hai.
+#
+# Free-tier hisaab (Render: 750 instance-hours / month per workspace):
+#   - sirf call-manager ko jaga rahe hain, 06:00-23:30 IST = ~17.5 ghante/din
+#   - ~525 ghante/month  -> 750 ke andar, extra cost nahi
+#   - rgt-mcp ko jaga kar nahi rakhte (wo Samvaad webhook aane par khud jagta hai
+#     aur relay me wake+retry laga hua hai)
+#
+# Agar dono ko 24x7 jaga kar rakhein to ~1460 ghante/month ho jate hain —
+# free tier cross ho jayega, isliye yeh window chuni gayi hai.
+
+on:
+  schedule:
+    # UTC: 00:30-18:00 = IST 06:00-23:30
+    - cron: "*/10 0-17 * * *"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Kaunsa service jagana hai"
+        required: true
+        default: "call-manager"
+        type: choice
+        options:
+          - call-manager
+          - rgt-mcp
+          - both
+
+concurrency:
+  group: keepalive
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    name: Health ping
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Wake services
+        env:
+          CALL_MANAGER: ${{ vars.APP_BASE_URL || 'https://rgt-call-manager.onrender.com' }}
+          RGT_MCP: https://rgt-mcp.onrender.com
+          TARGET: ${{ github.event.inputs.target || 'call-manager' }}
+        run: |
+          ping_one () {
+            local name="$1" url="$2"
+            # Render cold start ~50s leta hai — 3 try, 20s gap
+            for i in 1 2 3; do
+              code=$(curl -s -o /dev/null -m 25 -w "%{http_code}" "$url" || echo 000)
+              echo "$name try $i -> HTTP $code"
+              if [ "$code" = "200" ]; then
+                echo "$name: active"
+                return 0
+              fi
+              sleep 20
+            done
+            echo "::warning::$name ne 200 nahi diya (HTTP $code) — next run me dobara"
+            return 0
+          }
+
+          case "$TARGET" in
+            rgt-mcp) ping_one "rgt-mcp" "$RGT_MCP/api/health" ;;
+            both)    ping_one "call-manager" "$CALL_MANAGER/api/health"; ping_one "rgt-mcp" "$RGT_MCP/api/health" ;;
+            *)       ping_one "call-manager" "$CALL_MANAGER/api/health" ;;
+          esac

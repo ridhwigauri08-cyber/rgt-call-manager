@@ -1451,6 +1451,13 @@ class _McpTabState extends State<McpTab> {
       return;
     }
     try {
+      final awake = await widget.api.warmUp();
+      if (!awake) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Server jaag nahi paya — thodi der baad try karein')));
+        return;
+      }
       final res = await widget.api.mcpOutbound(
         itemId: item['id'] is int ? item['id'] : int.tryParse('${item['id']}'),
         instruction: trimmed,

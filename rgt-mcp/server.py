@@ -16,6 +16,7 @@ Security:
 from __future__ import annotations
 
 import json
+import time
 import os
 import urllib.error
 import urllib.request
@@ -390,6 +391,25 @@ class TokenGuard:
         await self.app(scope, receive, send)
 
 
+def _wake_call_manager(max_wait: int = 60) -> bool:
+    """Call manager ko jagaо (Render free instance ~50s leta hai)."""
+    if not CALL_MANAGER_URL:
+        return False
+    url = CALL_MANAGER_URL + "/api/health"
+    waited = 0
+    while waited <= max_wait:
+        try:
+            req = urllib.request.Request(url, method="GET")
+            with urllib.request.urlopen(req, timeout=25) as response:
+                if response.status == 200:
+                    return True
+        except Exception:
+            pass
+        time.sleep(10)
+        waited += 10
+    return False
+
+
 async def samvaad_health(request):
     return JSONResponse({
         "status": "ok",
@@ -417,20 +437,33 @@ async def samvaad_webhook(request):
         url += "?token=" + CALL_MANAGER_TOKEN
 
     body = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(url, data=body, method="POST")
-    req.add_header("Content-Type", "application/json")
-    if CALL_MANAGER_TOKEN:
-        req.add_header("X-Sync-Token", CALL_MANAGER_TOKEN)
-    try:
-        with urllib.request.urlopen(req, timeout=20) as response:
-            text = response.read().decode("utf-8", "replace")
-            return JSONResponse({"ok": True, "forwarded": True,
-                                 "call_manager": json.loads(text) if text else {}})
-    except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", "replace")[:300]
-        return JSONResponse({"ok": False, "status": exc.code, "detail": detail}, status_code=502)
-    except Exception as exc:
-        return JSONResponse({"ok": False, "error": repr(exc)[:200]}, status_code=502)
+
+    # Call manager (Render free) so raha ho to pehle jagaо — warna call drop ho jati hai
+    _wake_call_manager()
+
+    last_error = ""
+    for attempt in range(3):
+        req = urllib.request.Request(url, data=body, method="POST")
+        req.add_header("Content-Type", "application/json")
+        if CALL_MANAGER_TOKEN:
+            req.add_header("X-Sync-Token", CALL_MANAGER_TOKEN)
+        try:
+            with urllib.request.urlopen(req, timeout=30) as response:
+                text = response.read().decode("utf-8", "replace")
+                return JSONResponse({"ok": True, "forwarded": True, "attempt": attempt + 1,
+                                     "call_manager": json.loads(text) if text else {}})
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", "replace")[:300]
+            # 5xx = server jaag raha hai; thoda ruk kar dobara
+            last_error = f"{exc.code} {detail}"
+            if exc.code < 500:
+                return JSONResponse({"ok": False, "status": exc.code, "detail": detail},
+                                    status_code=502)
+        except Exception as exc:
+            last_error = repr(exc)[:200]
+        time.sleep(8)
+
+    return JSONResponse({"ok": False, "error": last_error, "attempts": 3}, status_code=502)
 
 
 async def health(request):

@@ -277,6 +277,16 @@ class Api {
         'instruction': instruction,
       });
 
+  /// Render free instance so raha ho to jagaо — call se pehle.
+  Future<bool> warmUp({int tries = 4}) async {
+    for (var i = 0; i < tries; i++) {
+      final res = await _probe(baseUrl);
+      if (res['ok'] == true) return true;
+      await Future<void>.delayed(const Duration(seconds: 6));
+    }
+    return false;
+  }
+
   Future<Map<String, dynamic>> mcpPrompt({int? itemId, String phone = '', String instruction = ''}) =>
       _postJson('/api/mcp/prompt', {
         if (itemId != null) 'item_id': itemId,
