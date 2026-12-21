@@ -256,6 +256,11 @@ class Api {
   Future<Map<String, dynamic>> planAi({int limit = 25}) =>
       _postJson('/api/mcp/plan/ai', {'limit': limit});
 
+  Future<Map<String, dynamic>> callDetail(int id) async {
+    final data = await _get('/api/mcp/call/$id');
+    return (data['call'] as Map?)?.cast<String, dynamic>() ?? {};
+  }
+
   Future<List<dynamic>> mcpCalls() async {
     final data = await _get('/api/mcp/calls');
     return (data['items'] as List?) ?? [];

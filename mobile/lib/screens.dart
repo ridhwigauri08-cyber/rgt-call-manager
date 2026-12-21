@@ -10,14 +10,14 @@ const _teal = Color(0xFF12796B);
 
 const brands = <List<String>>[
   ['assets/brands/rgt_smart_choice.png', 'RGT The Smart Choice'],
-  ['assets/brands/rgt_mandi_godi.jpeg', 'RGT Mandi Godi'],
+  ['assets/brands/rgt_mandi_godi.jpeg', 'RGT Gola Gaddi'],
   ['assets/brands/rgt_nexus_hub.png', 'RGT Nexus Hub'],
   ['assets/brands/rgt_modern_hospital.png', 'RGT Modern Hospital'],
   ['assets/brands/rgt_world_school.png', 'RGT World School'],
   ['assets/brands/velvet_crown.jpeg', 'Velvet Crown Marriage Hall'],
   ['assets/brands/bhojpatra_notebook.png', 'Bhojpatra Notebook'],
-  ['assets/brands/sidhnath_mandir_seva.jpeg', 'Baba Sidhhnath Mandir Jirnodhar Seva'],
-  ['assets/brands/sidhnath_memorial_foundation.jpeg', 'RGT Jai Baba Sidhnath Memorial'],
+  ['assets/brands/sidhnath_mandir_seva.jpeg', 'Baba Sidhhnath Mandir Foundation'],
+  ['assets/brands/sidhnath_memorial_foundation.jpeg', 'RGT Memorial Foundation'],
 ];
 
 Widget _pill(String text, Color color) => Container(
@@ -278,48 +278,70 @@ class _CallsTabState extends State<CallsTab> {
           if (snapshot.connectionState == ConnectionState.waiting) return const _Loader();
           if (snapshot.hasError) return _ErrorBox('${snapshot.error}', _reload);
           final rows = snapshot.data ?? [];
-          if (rows.isEmpty) return const Center(child: Text('Koi call nahi mili'));
+          if (rows.isEmpty) {
+            return const Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.phone_disabled, size: 42, color: Colors.black26),
+                  SizedBox(height: 10),
+                  Text('Abhi koi call record nahi', style: TextStyle(fontSize: 13)),
+                  SizedBox(height: 4),
+                  Text('Inbound/outbound call aane par yahan dikhegi',
+                      style: TextStyle(fontSize: 11, color: Colors.black45)),
+                ],
+              ),
+            );
+          }
 
           return ListView.separated(
             itemCount: rows.length,
             separatorBuilder: (_, __) => const Divider(height: 1),
             itemBuilder: (context, index) {
               final call = rows[index];
-              return ListTile(
-                tileColor: Colors.white,
-                leading: Icon(
-                  call['direction'] == 'outbound' ? Icons.call_made : Icons.call_received,
-                  color: _statusColor('${call['status']}'),
-                ),
-                title: Text('${call['from']}'),
-                subtitle: Text('${call['started_ist']} · ${call['query_label']} · ${call['duration']}s',
-                    style: const TextStyle(fontSize: 12)),
-                trailing: _pill('${call['status']}', _statusColor('${call['status']}')),
-                onTap: () => showModalBottomSheet(
-                  context: context,
-                  showDragHandle: true,
-                  builder: (_) => Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('${call['from']}',
-                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 8),
-                        Text('Topic: ${call['query_label']}'),
-                        Text('Status: ${call['status']}'),
-                        Text('Duration: ${call['duration']}s'),
-                        if (call['summary'] != null) ...[
-                          const SizedBox(height: 12),
-                          Text('${call['summary']}'),
-                        ],
-                        if (call['recording_url'] != null) ...[
-                          const SizedBox(height: 12),
-                          SelectableText('Recording: ${call['recording_url']}',
-                              style: const TextStyle(fontSize: 11.5)),
-                        ],
-                      ],
+              final outbound = '${call['direction']}' == 'outbound';
+              final color = _statusColor('${call['status']}');
+              return Card(
+                margin: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+                child: ListTile(
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  leading: Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: color.withAlpha(28),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      outbound ? Icons.call_made : Icons.call_received,
+                      color: color,
+                      size: 20,
+                    ),
+                  ),
+                  title: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${outbound ? call['to'] : call['from']}',
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      _pill('${call['status']}', color),
+                    ],
+                  ),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(
+                      '${outbound ? 'Outbound' : 'Inbound'} · ${call['query_label']} · '
+                      '${call['duration']}s\n${call['started_ist']}',
+                      style: const TextStyle(fontSize: 11.5, height: 1.35),
+                    ),
+                  ),
+                  trailing: const Icon(Icons.chevron_right, size: 18),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => CallDetailPage(api: widget.api, callId: call['id'] as int),
                     ),
                   ),
                 ),
@@ -1341,11 +1363,34 @@ class _McpTabState extends State<McpTab> {
             const SizedBox(height: 10),
             TextField(
               controller: controller,
-              maxLines: 3,
+              maxLines: 4,
               decoration: const InputDecoration(
                 labelText: 'Within-call instruction',
                 hintText: 'jaise: rate poochho, deposit ka option batao',
+                border: OutlineInputBorder(),
               ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final t in const [
+                  'Aaj ka rate batao',
+                  'Payment kab milega',
+                  'Deposit sale samjhao',
+                  'Site visit fix karo',
+                ])
+                  ActionChip(
+                    label: Text(t, style: const TextStyle(fontSize: 11)),
+                    onPressed: () {
+                      final text = controller.text.trim();
+                      controller.text = text.isEmpty ? t : '$text\n$t';
+                      controller.selection =
+                          TextSelection.collapsed(offset: controller.text.length);
+                    },
+                  ),
+              ],
             ),
           ],
         ),
@@ -1444,21 +1489,69 @@ class _McpTabState extends State<McpTab> {
               child: Text('Plan khaali hai — dashboard se generate karein.', style: TextStyle(fontSize: 12)),
             )
           else
-            ..._plan.take(30).map((item) => Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    dense: true,
-                    title: Text('${item['name'] ?? item['phone'] ?? ''}',
-                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                    subtitle: Text('${item['phone'] ?? ''} · ${item['status'] ?? ''} · ${item['query_type'] ?? ''}',
-                        style: const TextStyle(fontSize: 11)),
-                    onTap: () => _showInstruction(item),
-                    trailing: FilledButton(
-                      onPressed: _busy ? null : () => _call(item),
-                      child: const Text('Call'),
-                    ),
+            ..._plan.take(30).map((item) {
+              final instruction = '${item['answer_text'] ?? ''}'.trim();
+              final preview = instruction.isEmpty
+                  ? 'Instruction nahi — Plan AI chalayein'
+                  : instruction.replaceAll('\n', ' · ');
+              return Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${item['name'] ?? item['phone'] ?? ''}',
+                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF12796B).withAlpha(22),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text('${item['status'] ?? ''}',
+                                style: const TextStyle(fontSize: 10, color: Color(0xFF12796B))),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text('${item['phone'] ?? ''} · ${item['query_label'] ?? item['query_type'] ?? ''} · P${item['priority'] ?? 0}',
+                          style: const TextStyle(fontSize: 11, color: Colors.black54)),
+                      const SizedBox(height: 6),
+                      Text(preview,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            height: 1.3,
+                            color: instruction.isEmpty ? Colors.orange.shade800 : Colors.black87,
+                          )),
+                      Row(
+                        children: [
+                          TextButton.icon(
+                            onPressed: () => _showInstruction(item),
+                            icon: const Icon(Icons.notes, size: 16),
+                            label: const Text('Instruction', style: TextStyle(fontSize: 12)),
+                          ),
+                          const Spacer(),
+                          FilledButton.icon(
+                            onPressed: _busy ? null : () => _call(item),
+                            icon: const Icon(Icons.call, size: 16),
+                            label: const Text('Call'),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                )),
+                ),
+              );
+            }),
           const SizedBox(height: 14),
           Row(children: [
             const Expanded(child: Text('Calls (inbound + outbound)', style: TextStyle(fontWeight: FontWeight.w700))),
@@ -1682,6 +1775,149 @@ class _KbTrainPageState extends State<KbTrainPage> {
           ),
         ],
       ),
+    );
+  }
+}
+
+// ------------------------------------------------------------ call detail
+class CallDetailPage extends StatefulWidget {
+  const CallDetailPage({super.key, required this.api, required this.callId});
+  final Api api;
+  final int callId;
+
+  @override
+  State<CallDetailPage> createState() => _CallDetailPageState();
+}
+
+class _CallDetailPageState extends State<CallDetailPage> {
+  bool _busy = true;
+  Map<String, dynamic> _call = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _busy = true);
+    try {
+      final data = await widget.api.callDetail(widget.callId);
+      if (mounted) setState(() => _call = data);
+    } catch (_) {}
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Widget _row(String label, String value) {
+    if (value.trim().isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 96,
+            child: Text(label, style: const TextStyle(fontSize: 11.5, color: Colors.black54)),
+          ),
+          Expanded(
+            child: Text(value, style: const TextStyle(fontSize: 13, height: 1.35)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _block(String title, String body) {
+    if (body.trim().isEmpty) return const SizedBox.shrink();
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: const TextStyle(fontSize: 11, color: Colors.black45)),
+            const SizedBox(height: 6),
+            SelectableText(body, style: const TextStyle(fontSize: 12.5, height: 1.45)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final outbound = '${_call['direction']}' == 'outbound';
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(outbound ? 'Outbound call' : 'Inbound call'),
+        actions: [
+          IconButton(onPressed: _busy ? null : _load, icon: const Icon(Icons.refresh)),
+        ],
+      ),
+      body: _busy && _call.isEmpty
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(12),
+              children: [
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(outbound ? Icons.call_made : Icons.call_received,
+                                size: 18, color: const Color(0xFF12796B)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '${outbound ? _call['to'] : _call['from']}',
+                                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                            Text('${_call['duration_label'] ?? ''}',
+                                style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        _row('Status', '${_call['status'] ?? ''}'),
+                        _row('Topic', '${_call['query_label'] ?? ''}'),
+                        _row('Started', '${_call['started_ist'] ?? ''}'),
+                        _row('Disposition', '${_call['disposition'] ?? ''}'),
+                      ],
+                    ),
+                  ),
+                ),
+                _block('Summary', '${_call['summary'] ?? ''}'),
+                _block('Within-call instruction', '${_call['instruction'] ?? ''}'),
+                _block('Transcript', '${_call['transcript'] ?? ''}'),
+                if ('${_call['recording_url'] ?? ''}'.isNotEmpty)
+                  Card(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    child: ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.play_circle_outline, color: Color(0xFF0F1D38)),
+                      title: const Text('Recording', style: TextStyle(fontSize: 13)),
+                      subtitle: SelectableText('${_call['recording_url']}',
+                          style: const TextStyle(fontSize: 10.5)),
+                    ),
+                  ),
+                if (!outbound)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: FilledButton.icon(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => McpTab(api: widget.api)),
+                      ),
+                      icon: const Icon(Icons.replay, size: 18),
+                      label: const Text('Outbound plan kholen'),
+                    ),
+                  ),
+              ],
+            ),
     );
   }
 }

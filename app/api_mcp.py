@@ -23,8 +23,8 @@ import urllib.request
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from . import auth, db, outbound, outbound_ai
-from .config import digits, settings
+from . import analytics, auth, db, outbound, outbound_ai
+from .config import digits, fmt_phone, settings
 
 router = APIRouter()
 
@@ -173,14 +173,14 @@ async def mcp_outbound(request: Request):
     phone = digits(body.get("phone") or "")
     instruction = (body.get("instruction") or "").strip()
     item_id = body.get("item_id")
-    if not phone:
-        return _err("phone chahiye")
 
     if item_id:
         item = outbound.get_item(int(item_id))
         if not item:
             return _err("plan item nahi mila", 404)
         phone = digits(item.get("phone") or phone)
+    if not phone:
+        return _err("phone ya item_id chahiye")
 
     payload = {
         "customer_number": phone,
@@ -280,6 +280,34 @@ def mcp_instruction_get(request: Request, call_id: int):
 
 
 # --------------------------------------------------------------------- calls
+@router.get("/api/mcp/call/{call_id}")
+def mcp_call_detail(request: Request, call_id: int):
+    """Ek call ki poori detail — transcript, summary, recording, instruction."""
+    try:
+        _session(request)
+    except PermissionError:
+        return _err("login chahiye", 401)
+
+    rows = db.q(
+        "SELECT id, call_uuid, direction, from_number, to_number, status, query_type, "
+        "duration, recording_url, summary, transcript, started_at, answered_at, ended_at, "
+        "disposition FROM calls WHERE id = ?",
+        (call_id,),
+    )
+    if not rows:
+        return _err("call nahi mili", 404)
+    call = rows[0]
+    call["from"] = fmt_phone(call["from_number"])
+    call["to"] = fmt_phone(call["to_number"])
+    call["started_ist"] = db.to_ist(call["started_at"])
+    call["query_label"] = analytics.query_label(call.get("query_type"))
+    call["duration_label"] = db.fmt_duration(call.get("duration") or 0)
+
+    instruction = db.q("SELECT instruction FROM call_instructions WHERE call_id = ?", (call_id,))
+    call["instruction"] = instruction[0]["instruction"] if instruction else ""
+    return {"ok": True, "call": call}
+
+
 @router.get("/api/mcp/calls")
 def mcp_calls(request: Request, direction: str = "", limit: int = 100):
     try:
