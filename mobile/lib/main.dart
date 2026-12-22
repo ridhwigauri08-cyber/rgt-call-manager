@@ -104,11 +104,26 @@ class RgtApp extends StatelessWidget {
           bodySmall: TextStyle(color: kTextDim),
         ),
         navigationBarTheme: NavigationBarThemeData(
-          backgroundColor: const Color(0xFF0D1F2E),
-          indicatorColor: kNeon.withAlpha(40),
-          labelTextStyle: WidgetStatePropertyAll(
-            TextStyle(fontSize: 11, color: Color(0xFFD7E6F2)),
-          ),
+          backgroundColor: const Color(0xFFFFFFFF),
+          surfaceTintColor: Colors.white,
+          elevation: 8,
+          shadowColor: const Color(0x2210243A),
+          indicatorColor: kNeon.withAlpha(30),
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          iconTheme: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return const IconThemeData(color: kNeon, size: 24);
+            }
+            return const IconThemeData(color: Color(0xFF7C8B9A), size: 23);
+          }),
+          labelTextStyle: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return const TextStyle(
+                  fontSize: 11, fontWeight: FontWeight.w700, color: kNeon);
+            }
+            return const TextStyle(
+                fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFF5A6B7C));
+          }),
         ),
       ),
       home: const LoginScreen(),
