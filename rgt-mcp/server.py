@@ -19,6 +19,7 @@ import json
 import time
 import os
 import urllib.error
+import urllib.parse
 import urllib.request
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -328,6 +329,158 @@ def lookup_account(phone: str) -> str:
     if not row:
         return "Is number se koi account nahi mila."
     return f"{row['name'] or 'Account'} — pending ₹{float(row['outstanding'] or 0):,.0f}."
+
+
+# --------------------------------------------------------------------------
+# call manager tools — live instruction + outbound plan (rgt-mcp ke through)
+# --------------------------------------------------------------------------
+
+def _cm(method: str, path: str, body: dict | None = None, timeout: float = 20.0):
+    """Call manager API call — service token ke saath."""
+    base = CALL_MANAGER_URL
+    if not base:
+        return None, "CALL_MANAGER_URL set nahi hai"
+    url = base + path
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url, data=data, method=method)
+    req.add_header("Content-Type", "application/json")
+    if CALL_MANAGER_TOKEN:
+        req.add_header("X-Sync-Token", CALL_MANAGER_TOKEN)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8", "replace")), None
+    except urllib.error.HTTPError as exc:
+        return None, f"HTTP {exc.code}: {exc.read().decode('utf-8', 'replace')[:200]}"
+    except Exception as exc:
+        return None, repr(exc)[:200]
+
+
+@mcp.tool()
+def get_live_instruction(call_uuid: str = "", call_id: int = 0) -> str:
+    """Call ke dauraan supervisor ka live instruction laata hai.
+
+    call_uuid: Samvaad ka interaction id (jaise sarvam-abc123). call_id: call manager ka id.
+    Dono me se ek dena hai. Har 2-3 turn ke baad call karein.
+    """
+    query = f"call_id={call_id}" if call_id else f"call_uuid={urllib.parse.quote(call_uuid)}"
+    data, error = _cm("GET", f"/api/mcp/agent/instruction?{query}")
+    if error:
+        return f"Instruction nahi mila: {error}"
+    if not data or not data.get("ok"):
+        return "Abhi koi naya instruction nahi hai."
+    return data.get("speak") or data.get("instruction") or "Abhi koi naya instruction nahi hai."
+
+
+@mcp.tool()
+def get_call_log(call_id: int = 0, call_uuid: str = "") -> str:
+    """Chal rahi ya recent call ka log (transcript tail, status, instruction) dikhata hai."""
+    if call_id:
+        data, error = _cm("GET", f"/api/mcp/live/{call_id}")
+    elif call_uuid:
+        listing, error = _cm("GET", "/api/mcp/live")
+        data = None
+        if listing:
+            for row in listing.get("calls", []):
+                if call_uuid in str(row.get("id")) or call_uuid == str(row.get("call_uuid") or ""):
+                    data = {"call": row}
+                    break
+    else:
+        return "call_id ya call_uuid chahiye."
+    if error:
+        return f"Log nahi mila: {error}"
+    call = (data or {}).get("call") or {}
+    if not call:
+        return "Call nahi mili."
+    tail = call.get("transcript_tail") or []
+    lines = [
+        f"Call #{call.get('id')} · {call.get('direction')} · {call.get('status')}",
+        f"Topic: {call.get('query_label')} · {call.get('started_ist')}",
+        "Ab tak ki baat:",
+    ] + ["  " + str(row)[:160] for row in tail[-10:]]
+    if call.get("instruction"):
+        lines.append("Live instruction: " + str(call["instruction"])[:300])
+    return "\n".join(lines)
+
+
+@mcp.tool()
+def list_outbound_plan(status: str = "") -> str:
+    """Outbound plan ke items (naam, phone, topic, priority, status, instruction)."""
+    path = "/api/mcp/plan" + (f"?status={urllib.parse.quote(status)}" if status else "")
+    data, error = _cm("GET", path)
+    if error:
+        return f"Plan nahi mila: {error}"
+    items = (data or {}).get("items") or []
+    if not items:
+        return "Plan khaali hai."
+    lines = [f"{len(items)} plan items:"]
+    for item in items[:25]:
+        lines.append(
+            f"#{item.get('id')} {item.get('name') or '-'} · {item.get('phone') or '-'} · "
+            f"{item.get('query_type') or '-'} · prio {item.get('priority') or 0} · "
+            f"{item.get('status') or '-'}"
+        )
+    return "\n".join(lines)
+
+
+@mcp.tool()
+def get_plan_item(item_id: int) -> str:
+    """Ek plan item ki poori detail (instruction ke saath)."""
+    data, error = _cm("GET", f"/api/mcp/plan/{item_id}")
+    if error:
+        return f"Item nahi mila: {error}"
+    item = (data or {}).get("item") or {}
+    if not item:
+        return "Item nahi mila."
+    return (
+        f"#{item.get('id')} {item.get('name') or '-'}\n"
+        f"Phone: {item.get('phone') or '-'}\n"
+        f"Topic: {item.get('query_type') or '-'} · Priority: {item.get('priority') or 0}\n"
+        f"Status: {item.get('status') or '-'}\n"
+        f"Instruction: {item.get('answer_text') or '-'}"
+    )
+
+
+@mcp.tool()
+def edit_plan_item(item_id: int, instruction: str = "", priority: int = 0,
+                   status: str = "", name: str = "", phone: str = "",
+                   query_type: str = "") -> str:
+    """Plan item edit karta hai (sirf jo field dena hai wahi badalta hai).
+
+    instruction -> Shubh ke liye call ka prompt, priority -> 0-100, status ->
+    pending / calling / called / callback / answered / converted / not_interested / unreachable.
+    """
+    body: dict = {}
+    if instruction:
+        body["answer_text"] = instruction
+    if priority:
+        body["priority"] = priority
+    if status:
+        body["status"] = status
+    if name:
+        body["name"] = name
+    if phone:
+        body["phone"] = phone
+    if query_type:
+        body["query_type"] = query_type
+    if not body:
+        return "Kuch badalne ke liye field nahi di."
+    data, error = _cm("PATCH", f"/api/mcp/plan/{item_id}", body)
+    if error:
+        return f"Edit fail: {error}"
+    item = (data or {}).get("item") or {}
+    return f"Plan item #{item_id} update ho gaya (status: {item.get('status') or '-'})."
+
+
+@mcp.tool()
+def send_live_instruction(call_id: int, instruction: str) -> str:
+    """Chal rahi call par Shubh ke liye live instruction bhejta hai."""
+    if not instruction.strip():
+        return "Instruction khaali hai."
+    data, error = _cm("POST", f"/api/mcp/live/{call_id}/instruction",
+                      {"instruction": instruction.strip()})
+    if error:
+        return f"Instruction nahi gaya: {error}"
+    return "Instruction bhej diya — Shubh agle turn par padh lega."
 
 
 # --------------------------------------------------------------------------

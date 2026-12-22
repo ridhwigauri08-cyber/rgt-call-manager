@@ -40,6 +40,17 @@ def _session(request: Request) -> dict:
     return data
 
 
+def _session_or_service(request: Request) -> dict:
+    """Console cookie YA service token (rgt-mcp ke tools ke liye)."""
+    data = auth.read_session(request.cookies.get(auth.COOKIE_NAME))
+    if data:
+        return data
+    token = (request.headers.get("x-sync-token") or request.query_params.get("token") or "").strip()
+    if settings.sync_secret and token == settings.sync_secret:
+        return {"username": "rgt-mcp", "role": "service"}
+    raise PermissionError("login chahiye")
+
+
 def _err(message: str, status: int = 400) -> JSONResponse:
     return JSONResponse({"ok": False, "error": message}, status_code=status)
 
@@ -126,7 +137,7 @@ def mcp_status(request: Request):
 @router.get("/api/mcp/plan")
 def mcp_plan(request: Request, status: str = "", limit: int = 100):
     try:
-        _session(request)
+        _session_or_service(request)
     except PermissionError:
         return _err("login chahiye", 401)
     items = outbound.list_items(status=status, limit=min(limit, 300))
@@ -466,7 +477,7 @@ def mcp_call_detail(request: Request, call_id: int):
 @router.get("/api/mcp/calls")
 def mcp_calls(request: Request, direction: str = "", limit: int = 100):
     try:
-        _session(request)
+        _session_or_service(request)
     except PermissionError:
         return _err("login chahiye", 401)
     sql = ("SELECT id, call_uuid, direction, from_number, to_number, status, query_type, "

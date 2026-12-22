@@ -32,6 +32,17 @@ def _session(request: Request) -> dict:
     return data
 
 
+def _session_or_service(request: Request) -> dict:
+    """Console ka session cookie YA service token (rgt-mcp ke liye)."""
+    data = auth.read_session(request.cookies.get(auth.COOKIE_NAME))
+    if data:
+        return data
+    token = (request.headers.get("x-sync-token") or request.query_params.get("token") or "").strip()
+    if settings.sync_secret and token == settings.sync_secret:
+        return {"username": "rgt-mcp", "role": "service"}
+    raise PermissionError("login chahiye")
+
+
 def _err(message: str, status: int = 400) -> JSONResponse:
     return JSONResponse({"ok": False, "error": message}, status_code=status)
 
@@ -72,7 +83,7 @@ def _live_call(call: dict) -> dict:
 @router.get("/api/mcp/live")
 def live_list(request: Request):
     try:
-        _session(request)
+        _session_or_service(request)
     except PermissionError:
         return _err("login chahiye", 401)
 
@@ -88,7 +99,7 @@ def live_list(request: Request):
 @router.get("/api/mcp/live/{call_id}")
 def live_detail(request: Request, call_id: int):
     try:
-        _session(request)
+        _session_or_service(request)
     except PermissionError:
         return _err("login chahiye", 401)
     rows = db.q("SELECT * FROM calls WHERE id = ?", (call_id,))
@@ -118,7 +129,7 @@ def _save_instruction(call_id: int, text: str, source: str = "live") -> None:
 @router.post("/api/mcp/live/{call_id}/instruction")
 async def live_set_instruction(request: Request, call_id: int):
     try:
-        _session(request)
+        _session_or_service(request)
     except PermissionError:
         return _err("login chahiye", 401)
     body = await request.json()
@@ -173,7 +184,7 @@ def live_lookup_instruction(call_id: int = 0, call_uuid: str = "", interaction_i
 async def live_suggest(request: Request, call_id: int):
     """Call log se AI/rule-based instruction banao."""
     try:
-        _session(request)
+        _session_or_service(request)
     except PermissionError:
         return _err("login chahiye", 401)
     rows = db.q("SELECT * FROM calls WHERE id = ?", (call_id,))
@@ -215,7 +226,7 @@ async def live_suggest(request: Request, call_id: int):
 @router.get("/api/mcp/plan/{item_id}")
 def plan_get(request: Request, item_id: int):
     try:
-        _session(request)
+        _session_or_service(request)
     except PermissionError:
         return _err("login chahiye", 401)
     item = outbound.get_item(item_id)
@@ -227,7 +238,7 @@ def plan_get(request: Request, item_id: int):
 @router.patch("/api/mcp/plan/{item_id}")
 async def plan_patch(request: Request, item_id: int):
     try:
-        _session(request)
+        _session_or_service(request)
     except PermissionError:
         return _err("login chahiye", 401)
     item = outbound.get_item(item_id)
