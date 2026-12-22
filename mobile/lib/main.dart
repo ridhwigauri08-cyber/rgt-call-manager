@@ -98,9 +98,9 @@ class RgtApp extends StatelessWidget {
         ),
         dividerTheme: DividerThemeData(color: kNeon.withAlpha(20)),
         textTheme: const TextTheme(
-          bodyMedium: TextStyle(color: Color(0xFFFFFFFF)),
-          bodyLarge: TextStyle(color: Color(0xFFFFFFFF)),
-          titleMedium: TextStyle(color: Color(0xFFFFFFFF)),
+          bodyMedium: TextStyle(color: kBrandNavy),
+          bodyLarge: TextStyle(color: kBrandNavy),
+          titleMedium: TextStyle(color: kBrandNavy),
           bodySmall: TextStyle(color: kTextDim),
         ),
         navigationBarTheme: NavigationBarThemeData(
@@ -472,7 +472,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         color: Color(0xFFFFFFFF))),
                 SizedBox(height: 1),
                 Text('An Initiative of RGT Group Telhara',
-                    style: TextStyle(fontSize: 10.5, color: Color(0xFFCFE0EE))),
+                    style: TextStyle(fontSize: 10.5, color: kTextDim)),
               ],
             ),
           ],

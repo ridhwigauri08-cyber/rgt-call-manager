@@ -227,7 +227,7 @@ class _DashboardTabState extends State<DashboardTab> {
               const Text('Query topics', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
               const SizedBox(height: 8),
               if (topics.isEmpty)
-                const Text('Abhi call data nahi hai', style: TextStyle(color: Color(0xFFD3E2EE)))
+                const Text('Abhi call data nahi hai', style: TextStyle(color: _dim))
               else
                 ...topics.map((row) {
                   final r = row as Map<String, dynamic>;
@@ -260,7 +260,7 @@ class _DashboardTabState extends State<DashboardTab> {
               const Text(
                 'RGT Call Manager — RGT Gola Gaddi aur RGT The Smart Choice ki enquiry handle karta hai, '
                 'aur RGT Group ke baaki sabhi brands ko bhi serve karta hai.',
-                style: TextStyle(fontSize: 11.5, color: Color(0xFFD3E2EE), height: 1.4),
+                style: TextStyle(fontSize: 11.5, color: _dim, height: 1.4),
               ),
               const SizedBox(height: 20),
             ],
@@ -498,7 +498,7 @@ class _EnquiriesTabState extends State<EnquiriesTab> {
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 4),
                 Text('${enquiry['phone']} · ${enquiry['source']} · ${enquiry['created_ist']}',
-                    style: const TextStyle(fontSize: 12, color: Color(0xFFD3E2EE))),
+                    style: const TextStyle(fontSize: 12, color: _dim)),
                 const Divider(height: 24),
                 Text('Query: ${enquiry['query'] ?? '—'}'),
                 const SizedBox(height: 8),
@@ -507,7 +507,7 @@ class _EnquiriesTabState extends State<EnquiriesTab> {
                 const SizedBox(height: 8),
                 Text('Jawab: ${enquiry['answer'] ?? '—'}'),
                 if ('${enquiry['answer_source'] ?? ''}'.isNotEmpty)
-                  Text('Source: ${enquiry['answer_source']}', style: const TextStyle(fontSize: 12, color: Color(0xFFD3E2EE))),
+                  Text('Source: ${enquiry['answer_source']}', style: const TextStyle(fontSize: 12, color: _dim)),
                 const Divider(height: 24),
                 Text('Customer: ${customer['name'] ?? '—'} · calls ${customer['call_count'] ?? 0} · balance ₹${customer['outstanding'] ?? 0}'),
                 const Divider(height: 24),
@@ -1132,7 +1132,7 @@ class _InfoPageState extends State<InfoPage> {
               const SizedBox(height: 4),
               Text('${about['subtitle'] ?? ''}',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12, color: Color(0xFFD3E2EE))),
+                  style: const TextStyle(fontSize: 12, color: _dim)),
               const Divider(height: 30),
               Text('${about['handles'] ?? ''}', style: const TextStyle(fontSize: 13, height: 1.5)),
               const SizedBox(height: 12),
@@ -1215,7 +1215,7 @@ class _AudioPageState extends State<AudioPage> {
           const Text(
             'Caller ki call ki recording upload karein — app transcript nikaal kar topic pehchanega, '
             'KB se jawab dhoondhega, aur jawab na mile to open query bana dega. Isse app apne aap behtar hota hai.',
-            style: TextStyle(fontSize: 12.5, height: 1.5, color: Color(0xFFD3E2EE)),
+            style: TextStyle(fontSize: 12.5, height: 1.5, color: _dim),
           ),
           const SizedBox(height: 16),
           OutlinedButton.icon(
@@ -1319,7 +1319,7 @@ class ResetPage extends StatelessWidget {
               'Yeh demo/transactional data server se delete karta hai taaki app live ho sake. '
               'Knowledge base, users aur settings safe rahenge.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.5, height: 1.5, color: Color(0xFFD3E2EE)),
+              style: TextStyle(fontSize: 12.5, height: 1.5, color: _dim),
             ),
             const SizedBox(height: 24),
             FilledButton(
@@ -1567,7 +1567,7 @@ class _McpTabState extends State<McpTab> {
           ]),
           const SizedBox(height: 6),
           Text('Display ID: ${_status['caller_id'] ?? '—'}${_status['dry_run'] == true ? ' · dry run' : ''}',
-              style: const TextStyle(fontSize: 11, color: Color(0xFFD3E2EE))),
+              style: const TextStyle(fontSize: 11, color: _dim)),
           if (_error != null) ...[
             const SizedBox(height: 8),
             Text('Error: $_error', style: const TextStyle(color: Color(0xFFC0392B), fontSize: 12)),
@@ -1713,7 +1713,7 @@ class _McpTabState extends State<McpTab> {
                       ),
                       const SizedBox(height: 2),
                       Text('${item['phone'] ?? ''} · ${item['query_label'] ?? item['query_type'] ?? ''} · P${item['priority'] ?? 0}',
-                          style: const TextStyle(fontSize: 11, color: Color(0xFFD3E2EE))),
+                          style: const TextStyle(fontSize: 11, color: _dim)),
                       const SizedBox(height: 6),
                       Text(preview,
                           maxLines: 2,
@@ -1959,7 +1959,7 @@ class _KbTrainPageState extends State<KbTrainPage> {
             child: Row(
               children: [
                 Text('${_drafts.length} draft pending',
-                    style: const TextStyle(fontSize: 12, color: Color(0xFFD3E2EE))),
+                    style: const TextStyle(fontSize: 12, color: _dim)),
                 const Spacer(),
                 if (_busy) const SizedBox(height: 14, width: 14, child: CircularProgressIndicator(strokeWidth: 2)),
               ],
@@ -2054,7 +2054,7 @@ class _CallDetailPageState extends State<CallDetailPage> {
         children: [
           SizedBox(
             width: 96,
-            child: Text(label, style: const TextStyle(fontSize: 11.5, color: Color(0xFFD3E2EE))),
+            child: Text(label, style: const TextStyle(fontSize: 11.5, color: _dim)),
           ),
           Expanded(
             child: Text(value, style: const TextStyle(fontSize: 13, height: 1.35)),
@@ -2115,7 +2115,7 @@ class _CallDetailPageState extends State<CallDetailPage> {
                               ),
                             ),
                             Text('${_call['duration_label'] ?? ''}',
-                                style: const TextStyle(fontSize: 12, color: Color(0xFFD3E2EE))),
+                                style: const TextStyle(fontSize: 12, color: _dim)),
                           ],
                         ),
                         const SizedBox(height: 10),
