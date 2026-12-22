@@ -33,6 +33,9 @@ from starlette.routing import Mount, Route
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
 MCP_TOKEN = os.environ.get("MCP_TOKEN", "")
+# Indus/Sarvam connector MCP par 401 dekhe to OAuth discovery maangta hai
+# ("could not discover OAuth endpoints"). Default open — tools apne DB tak hi hain.
+MCP_ALLOW_OPEN = os.environ.get("MCP_ALLOW_OPEN", "1") not in ("0", "false", "False", "")
 CALL_MANAGER_URL = os.environ.get("CALL_MANAGER_URL", "").rstrip("/")
 CALL_MANAGER_TOKEN = os.environ.get("CALL_MANAGER_TOKEN", "")
 MCP_PATH = os.environ.get("MCP_PATH", "/mcp")
@@ -531,6 +534,13 @@ class TokenGuard:
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "") if scope["type"] == "http" else ""
+
+        # MCP endpoint ko open rakhein jab MCP_ALLOW_OPEN=1 ho:
+        # warna connector 401 par OAuth discovery try karta hai aur fail hota hai.
+        if MCP_ALLOW_OPEN and (path == MCP_PATH or path.startswith(MCP_PATH + "/")):
+            await self.app(scope, receive, send)
+            return
+
         if scope["type"] == "http" and MCP_TOKEN and path not in self.OPEN_PATHS:
             valid = _valid_keys()
             given = _request_keys(scope)
