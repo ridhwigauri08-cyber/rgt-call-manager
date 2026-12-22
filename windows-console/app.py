@@ -351,45 +351,75 @@ def index():
 app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")
 
 
-def _open_browser():
-    time.sleep(1.5)
+
+def _say(text: str) -> None:
+    """Console me turant dikhe (frozen exe me buffer nahi)."""
+    log(text)
     try:
-        webbrowser.open(f"http://127.0.0.1:{PORT}/")
+        print(text, flush=True)
     except Exception:
         pass
 
 
+def _wait_port(port: int, timeout: float = 30.0) -> bool:
+    """Server actually sun raha hai? — tab hi browser kholenge."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.settimeout(1.0)
+            if sock.connect_ex(("127.0.0.1", port)) == 0:
+                return True
+        time.sleep(0.5)
+    return False
+
+
 def main() -> None:
     global PORT
-    log(f"start: frozen={getattr(sys, 'frozen', False)} backend={BACKEND} static={STATIC}")
+    _say(f"start: frozen={getattr(sys, 'frozen', False)} backend={BACKEND}")
+    _say(f"static resolved: {STATIC} (index.html={(STATIC / 'index.html').exists()})")
 
-    log(f"static resolved: {STATIC} (index.html={ (STATIC / 'index.html').exists() })")
     if not (STATIC / "index.html").exists():
         fatal(f"UI files nahi mile. Dhoonda: {STATIC}")
         return
 
     try:
         import uvicorn
-        import uvicorn.logging  # noqa: F401  (frozen build me formatter class)
+        import uvicorn.logging  # noqa: F401
     except Exception as exc:
         fatal(f"uvicorn load nahi hua: {exc!r}")
         return
 
     PORT = free_port(PORT)
-    log(f"port: {PORT}")
+    url = f"http://127.0.0.1:{PORT}"
+    _say(f"server start ho raha hai -> {url}")
 
-    threading.Thread(target=_open_browser, daemon=True).start()
-    print(f"RGT Call Manager Console -> http://127.0.0.1:{PORT}  (backend: {BACKEND})")
+    config = uvicorn.Config(app, host="127.0.0.1", port=PORT,
+                            log_config=None, access_log=False, log_level="warning")
+    server = uvicorn.Server(config)
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
 
-    try:
-        # log_config=None zaroori hai: exe me uvicorn ka dictConfig
-        # ("Unable to configure formatter 'default'") fail karta hai
-        uvicorn.run(app, host="127.0.0.1", port=PORT,
-                    log_config=None, access_log=False,
-                    log_level="warning")
-        log("server band hua (normal)")
-    except Exception as exc:
-        fatal(f"server crash: {exc!r}")
+    # server pehle up hona chahiye, tab browser — warna blank page dikhta hai
+    if _wait_port(PORT, 30.0):
+        _say(f"server up: {url}")
+        opened = False
+        for attempt in range(3):
+            try:
+                webbrowser.open(url)
+                opened = True
+                break
+            except Exception as exc:
+                _say(f"browser open fail ({attempt+1}): {exc!r}")
+                time.sleep(1.0)
+        if not opened:
+            fatal(f"Browser khud nahi khula. Yeh URL kholein:\n{url}")
+    else:
+        fatal(f"Server 30 second me start nahi hua.\nLog: {LOG_FILE}\nPort: {PORT}")
+
+    # server chalta rahe
+    while thread.is_alive():
+        time.sleep(1.0)
+    _say("server band hua (normal)")
 
 
 if __name__ == "__main__":
