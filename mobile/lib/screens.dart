@@ -1771,6 +1771,11 @@ class _McpTabState extends State<McpTab> {
       ),
     );
   }
+  void _toast(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
   Future<void> _liveInstruction(Map<String, dynamic> call, {bool suggest = false}) async {
     final id = call['id'] as int;
     var text = (call['instruction'] ?? '').toString();
