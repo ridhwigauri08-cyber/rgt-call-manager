@@ -136,6 +136,39 @@ def live_get_instruction(call_id: int):
     return {"ok": True, "call_id": call_id, "instruction": _instruction_for(call_id)}
 
 
+@router.get("/api/mcp/agent/instruction")
+def live_lookup_instruction(call_id: int = 0, call_uuid: str = "", interaction_id: str = ""):
+    """Shubh (Samvaad agent) ke HTTP tool ke liye — call_id ya call_uuid se instruction.
+
+    Query: ?call_uuid=sarvam-xxxx  (agent ke paas interaction_id hota hai)
+           ?call_id=123
+    """
+    row = None
+    if call_id:
+        rows = db.q("SELECT id FROM calls WHERE id = ?", (call_id,))
+        row = rows[0] if rows else None
+    elif call_uuid:
+        rows = db.q("SELECT id FROM calls WHERE call_uuid = ?", (call_uuid,))
+        row = rows[0] if rows else None
+    elif interaction_id:
+        for candidate in (f"sarvam-{interaction_id}", interaction_id):
+            rows = db.q("SELECT id FROM calls WHERE call_uuid = ?", (candidate,))
+            if rows:
+                row = rows[0]
+                break
+
+    if not row:
+        return {"ok": False, "instruction": "", "note": "call nahi mili"}
+
+    text = _instruction_for(row["id"])
+    return {
+        "ok": True,
+        "call_id": row["id"],
+        "instruction": text,
+        "speak": text or "Abhi koi naya instruction nahi hai.",
+    }
+
+
 @router.post("/api/mcp/live/{call_id}/suggest")
 async def live_suggest(request: Request, call_id: int):
     """Call log se AI/rule-based instruction banao."""
