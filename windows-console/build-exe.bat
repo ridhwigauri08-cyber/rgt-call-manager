@@ -40,16 +40,22 @@ if errorlevel 1 (
   pause & exit /b 1
 )
 
-echo [5/5] EXE bana rahe hain (2-3 minute)...
+echo [5/6] EXE bana rahe hain (2-3 minute)...
 python -m PyInstaller --noconfirm --clean rgt_console.spec
+
+echo [6/6] DEBUG exe bhi bana rahe hain (error dekhne ke liye)...
+python -m PyInstaller --noconfirm --clean --console --onefile ^
+  --add-data "static;static" --name RGT-Call-Manager-Console-DEBUG app.py
 
 echo.
 if exist "dist\RGT-Call-Manager-Console.exe" (
   echo   EXE ready: dist\RGT-Call-Manager-Console.exe
-  echo   Is file ko Desktop par copy kar lein - double click se console khulega.
+  echo   Agar yeh na chale to yeh chalayein (error dikhega):
+  echo     dist\RGT-Call-Manager-Console-DEBUG.exe
   explorer dist
 ) else (
   echo   [ERROR] EXE nahi bana - upar ka error dekhein.
+  echo   Log: %LOCALAPPDATA%\RGTConsole\console.log
 )
 echo.
 pause

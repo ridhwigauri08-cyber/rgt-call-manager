@@ -96,3 +96,12 @@ Common wajah:
 | uvicorn module missing | spec me `collect_submodules` — rebuild karein |
 | Antivirus ne block kiya | exe ko folder me rakhein, Windows Defender me allow karein |
 | Purani exe chal rahi | Task Manager me "RGT-Call-Manager-Console" band karein |
+
+## EXE khul hi nahi raha (koi window nahi)
+
+1. `dist\RGT-Call-Manager-Console-DEBUG.exe` chalayein — isme black window rehti hai,
+   asli error wahan dikhega
+2. Log dekhein: `%LOCALAPPDATA%\RGTConsole\console.log`
+3. Task Manager me purani `RGT-Call-Manager-Console` band karein (port 8770 block ho sakta hai)
+4. Browser manually kholein: `http://127.0.0.1:8770` (ya 8771, 8772 — port busy ho to app agla leta hai)
+5. Antivirus/Defender exe ko block kar sakta hai — folder ko allow karein

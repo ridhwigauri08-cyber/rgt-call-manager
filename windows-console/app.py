@@ -37,12 +37,24 @@ from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-if getattr(sys, "frozen", False):
-    # PyInstaller exe: files _MEIPASS me nikalte hain
-    BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
-else:
-    BASE_DIR = Path(__file__).resolve().parent
-STATIC = BASE_DIR / "static"
+def _find_static() -> Path:
+    """UI files kahan hain — exe, onefile, source, sab case cover."""
+    candidates = []
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidates.append(Path(meipass) / "static")
+    exe_dir = Path(sys.executable).resolve().parent
+    candidates += [exe_dir / "static", exe_dir / "_internal" / "static",
+                   Path.cwd() / "static", Path(__file__).resolve().parent / "static"]
+    for path in candidates:
+        if (path / "index.html").exists():
+            return path
+    return candidates[0]
+
+
+BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent)) \
+    if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
+STATIC = _find_static()
 BACKEND = os.environ.get("RGT_BACKEND", "https://rgt-call-manager.onrender.com").rstrip("/")
 PORT = int(os.environ.get("RGT_PORT", "8770"))
 
@@ -351,8 +363,9 @@ def main() -> None:
     global PORT
     log(f"start: frozen={getattr(sys, 'frozen', False)} backend={BACKEND} static={STATIC}")
 
+    log(f"static resolved: {STATIC} (index.html={ (STATIC / 'index.html').exists() })")
     if not (STATIC / "index.html").exists():
-        fatal(f"UI files nahi mile: {STATIC / 'index.html'}")
+        fatal(f"UI files nahi mile. Dhoonda: {STATIC}")
         return
 
     try:
