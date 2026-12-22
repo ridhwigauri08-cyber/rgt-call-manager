@@ -344,6 +344,12 @@ async def mcp_outbound(request: Request):
 
     code, text = _http("POST", outbound_url(), payload, headers=samvaad_headers(), timeout=25.0)
     if code not in (200, 201):
+        # call nahi gayi — item ko 'calling' me mat chhodo, pending par wapas
+        if item_id:
+            stamp = db.now_iso()
+            db.ex("UPDATE plan_items SET status = 'pending', outcome = ?, updated_at = ? "
+                  "WHERE id = ? AND status IN ('pending', 'calling')",
+                  (f"Samvaad {code}", stamp, int(item_id)))
         return _err(f"Samvaad ne {code} diya: {text[:400]}", 502)
 
     stamp = db.now_iso()

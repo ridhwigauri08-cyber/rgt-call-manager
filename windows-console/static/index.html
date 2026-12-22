@@ -180,7 +180,12 @@ const BRANDS = [
   ['sidhnath_mandir_seva.png','Baba Sidhhnath Mandir Foundation'],
   ['sidhnath_memorial_foundation.png','RGT Memorial Foundation'],
 ];
-const S = { tab:'dash', info:{}, auto:false, timer:null, enqGroup:'app', enqStatus:'', callFilter:'', role:'', user:'' };
+const PLAN_STATUS = [
+  ['pending','Pending'], ['calling','Calling'], ['called','Called'],
+  ['callback','Callback later'], ['answered','Query answered'], ['converted','Converted'],
+  ['not_interested','Not interested'], ['unreachable','Unreachable'],
+];
+const S = { tab:'dash', info:{}, auto:true, timer:null, enqGroup:'app', enqStatus:'', callFilter:'', role:'', user:'' };
 
 /* ============================== helpers ============================== */
 function el(html){ const d=document.createElement('div'); d.innerHTML=html.trim(); return d.firstElementChild; }
@@ -252,8 +257,25 @@ function shell(){
   document.getElementById('nav').innerHTML = TABS.map(([k,label,n])=>
     `<button data-tab="${k}" onclick="go('${k}')"><span>${label}</span><span class="k">${n}</span></button>`).join('');
   document.getElementById('foot-user').textContent = S.user ? (S.user + (S.role? ' · '+S.role:'')) : '';
+  const chipAuto = document.getElementById('chip-auto');
+  if(chipAuto) chipAuto.textContent = 'auto-refresh: ' + (S.auto ? 'on (30s)' : 'off');
+  pingStatus();
+  startAuto();
 }
-function refresh(){ go(S.tab); }
+function refresh(){
+  pingStatus();
+  go(S.tab);
+  toast('Refresh ho gaya');
+}
+/* server ko time-to-time jagaо (Render cold start) */
+function startAuto(){
+  if(S.timer) clearInterval(S.timer);
+  S.timer = setInterval(()=>{
+    if(!S.info.logged_in) return;
+    pingStatus();
+    if(S.auto) go(S.tab);
+  }, 30000);
+}
 function go(tab){
   S.tab = tab;
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
@@ -301,6 +323,17 @@ function loginScreen(){
 async function pingStatus(force){
   const dot = document.getElementById('login-dot');
   const label = document.getElementById('login-net');
+  const chip = document.getElementById('chip-backend');
+  try{
+    const p = await api('/local/ping');
+    S.net = p;
+    if (chip){
+      chip.className = 'chip ' + (p.ok ? (p.level === 'yellow' ? 'warn' : 'ok') : 'bad');
+      chip.textContent = p.ok
+        ? ('backend: online · ' + p.ms + 'ms')
+        : 'backend: offline';
+    }
+  }catch(e){}
   if (!dot || !label) return;
   if (force) { label.textContent = 'check ho raha hai…'; }
   try{
@@ -575,10 +608,20 @@ async function generatePlan(){
   }catch(e){ toast('Fail: '+e.message); }
 }
 async function planStatus(id){
-  const st = prompt('Naya status (pending / callback / done / skip):','done');
-  if(!st) return;
-  try{ await apiForm('/api/plan/'+id+'/status', {status:st}); toast('Status update'); go('plan'); }
-  catch(e){ toast('Fail: '+e.message); }
+  openModal('Plan item #'+id+' ka status', `
+    <label class="fld">Status</label>
+    <select id="st">${PLAN_STATUS.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select>
+    <label class="fld">Outcome (optional)</label>
+    <input id="out" placeholder="jaise: rate diya / callback kal">
+    <div class="row" style="margin-top:14px;justify-content:flex-end">
+      <button class="btn" onclick="saveStatus(${id})">Save</button></div>`);
+}
+async function saveStatus(id){
+  const status = document.getElementById('st').value;
+  const outcome = document.getElementById('out').value.trim();
+  try{ await apiForm('/api/plan/'+id+'/status', {status, outcome});
+    toast('Status: '+status); closeModal(); go('plan');
+  }catch(e){ toast('Fail: '+e.message); }
 }
 async function callItem(itemId){
   let promptText='';
@@ -613,7 +656,7 @@ async function renderMcp(){
         <span class="chip ${s.samvaad?.reachable?'ok':'bad'}">Samvaad ${s.samvaad?.agents||0} agent</span>
         <span class="chip ${s.mcp?.reachable?'ok':'bad'}">rgt-mcp</span>
         <span class="chip ${s.database?.ok?'ok':'bad'}">DB ${s.database?.calls||0} calls</span>
-        <span class="chip warn">Display ID ${esc(s.caller_id)}</span>
+        <span class="chip warn">Display ID ${esc(ph(s.caller_id))}</span>
         <span class="chip ${s.dry_run?'warn':'ok'}">${s.dry_run?'dry run':'live'}</span>
       </div>
       ${s.mcp?.error ? `<p class="mono" style="margin-top:10px">mcp: ${esc(s.mcp.error)}</p>`:''}
@@ -828,7 +871,7 @@ Python ${esc(S.info.python||'')} · ${esc(S.info.host||'')}</p>
       </div>
       <div class="card">
         <h3 style="margin-top:0">Auto-refresh (30s)</h3>
-        <button class="btn" onclick="toggleAuto()" id="auto-btn">${S.auto?'Band karein':'Chalu karein'}</button>
+        <button class="btn" onclick="toggleAuto()" id="auto-btn">${S.auto?'Band karein (abhi on)':'Chalu karein (abhi off)'}</button>
         <h3>Shortcuts</h3>
         <p class="mono">1…9 = tabs · F5 = refresh · Ctrl+P = print</p>
         <h3>Console</h3>
@@ -846,10 +889,19 @@ function toggleAuto(){
   if(S.auto) S.timer = setInterval(()=>{ if(S.info.logged_in) go(S.tab); }, 30000);
   go('set');
 }
-async function resetData(){
-  if(!confirm('Pakka? Saara demo data server se delete hoga.')) return;
-  try{ await apiForm('/api/admin/reset', {}); toast('Reset ho gaya'); go('dash'); }
-  catch(e){ toast('Fail: '+e.message); }
+function resetData(){
+  openModal('Data reset (admin)', `
+    <p class="muted">Isse server se saara demo data (calls, enquiries, plan) delete ho jayega.
+      Users aur KB entries rahengi.</p>
+    <p class="muted">Yeh action wapas nahi hoga.</p>
+    <div class="row" style="margin-top:16px;justify-content:flex-end">
+      <button class="btn" onclick="doReset()">Haan, reset karein</button>
+    </div>`);
+}
+async function doReset(){
+  try{ const r = await api('/api/admin/reset', {method:'POST', body:'{}'});
+    toast('Reset ho gaya'); closeModal(); go('dash');
+  }catch(e){ toast('Reset fail: '+e.message); }
 }
 
 /* ============================== boot ============================== */

@@ -20,7 +20,7 @@ PLAN_STATUSES = {
     "unreachable": "Unreachable",
 }
 
-OPEN_STATUSES = ("pending", "callback", "no_answer", "calling")
+OPEN_STATUSES = ("pending", "callback", "calling", "called")
 
 
 def _priority(customer: dict, call: dict | None) -> tuple[int, str]:
@@ -274,7 +274,7 @@ def reset_stale() -> int:
     )
     stamp = db.now_iso()
     for row in rows:
-        db.ex("UPDATE plan_items SET status = 'no_answer', outcome = "
+        db.ex("UPDATE plan_items SET status = 'unreachable', outcome = "
               "COALESCE(outcome, 'call fail / timeout'), updated_at = ? WHERE id = ?",
               (stamp, row["id"]))
     return len(rows)
