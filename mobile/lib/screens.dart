@@ -10,8 +10,8 @@ const _green = Color(0xFF16A34A);
 const _red = Color(0xFFDC2626);
 const _teal = Color(0xFFEA7C0C);
 const _card = Color(0xFFFFFFFF);
-const _dim = Color(0xFF5B7286);
-const _line = Color(0xFFD5E0EC);
+const _dim = Color(0xFF4A6076);
+const _line = Color(0xFFC9D7E5);
 
 const brands = <List<String>>[
   ['assets/brands/rgt_smart_choice.png', 'RGT The Smart Choice'],

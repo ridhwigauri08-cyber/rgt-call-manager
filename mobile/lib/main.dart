@@ -6,8 +6,8 @@ import 'screens.dart';
 void main() => runApp(const RgtApp());
 
 // Light theme: white cards + dark text + amber/orange accent
-const kMatrixBg = Color(0xFFF4F7FB);      // page background
-const kMatrixBg2 = Color(0xFFE9EFF7);     // gradient end
+const kMatrixBg = Color(0xFFEDF2F9);      // page background
+const kMatrixBg2 = Color(0xFFE2EAF4);     // gradient end
 const kCardDark = Color(0xFFFFFFFF);      // cards
 const kNeon = Color(0xFFEA7C0C);          // primary accent (orange)
 const kNeonDim = Color(0xFFF59E0B);       // amber
@@ -16,8 +16,8 @@ const kBrandAmber = Color(0xFFF59E0B);
 const kBrandTeal = Color(0xFF2E86C1);
 const kGreen = Color(0xFF16A34A);
 const kRed = Color(0xFFDC2626);
-const kTextDim = Color(0xFF5B7286);
-const kLine = Color(0xFFD5E0EC);
+const kTextDim = Color(0xFF4A6076);
+const kLine = Color(0xFFC9D7E5);
 
 /// Logo — asset na mile to RGT monogram dikhta hai (kabhi khaali nahi).
 class RgtLogo extends StatelessWidget {
@@ -242,8 +242,9 @@ class _LoginScreenState extends State<LoginScreen> {
     final (statusColor, statusText) = _statusView;
 
     return Scaffold(
-      backgroundColor: kMatrixBg,
+      backgroundColor: const Color(0xFF0B1A28),
       body: MatrixBackground(
+        dark: true,
         child: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -354,24 +355,29 @@ class _LoginScreenState extends State<LoginScreen> {
 
 /// Halka matrix grid + glyph columns — background ke liye.
 class MatrixBackground extends StatelessWidget {
-  const MatrixBackground({super.key, required this.child});
+  const MatrixBackground({super.key, required this.child, this.dark = false});
   final Widget child;
+  /// Login screen ke liye dark — wahan text white hai.
+  final bool dark;
 
   @override
   Widget build(BuildContext context) {
+    final colors = dark
+        ? const [Color(0xFF0B1A28), Color(0xFF14293C), Color(0xFF0B1A28)]
+        : const [kMatrixBg, kMatrixBg2, kMatrixBg];
     return Stack(
       children: [
         Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [kMatrixBg, kMatrixBg2, kMatrixBg],
+              colors: colors,
             ),
           ),
         ),
         Positioned.fill(
-          child: CustomPaint(painter: _MatrixPainter()),
+          child: CustomPaint(painter: _MatrixPainter(dark: dark)),
         ),
         child,
       ],
@@ -380,18 +386,21 @@ class MatrixBackground extends StatelessWidget {
 }
 
 class _MatrixPainter extends CustomPainter {
+  _MatrixPainter({this.dark = false});
+  final bool dark;
+
   @override
   void paint(Canvas canvas, Size size) {
     final blue = Paint()
       ..shader = RadialGradient(
-        colors: [const Color(0xFF2E86C1).withAlpha(30), Colors.transparent],
+        colors: [const Color(0xFF2E86C1).withAlpha(dark ? 46 : 30), Colors.transparent],
       ).createShader(Rect.fromCircle(
           center: Offset(size.width * 0.8, size.height * 0.08), radius: size.width * 0.9));
     canvas.drawRect(Offset.zero & size, blue);
 
     final amber = Paint()
       ..shader = RadialGradient(
-        colors: [const Color(0xFFFF8A1F).withAlpha(24), Colors.transparent],
+        colors: [const Color(0xFFFF8A1F).withAlpha(dark ? 40 : 24), Colors.transparent],
       ).createShader(Rect.fromCircle(
           center: Offset(size.width * 0.1, size.height * 0.88), radius: size.width * 0.85));
     canvas.drawRect(Offset.zero & size, amber);
