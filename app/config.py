@@ -152,6 +152,11 @@ class Settings:
         self.samvaad_connection_id = _env("SAMVAAD_CONNECTION_ID", "")
         self.samvaad_agent_number = _env("SAMVAAD_AGENT_NUMBER", "918064269488")
         self.samvaad_webhook_url = _env("SAMVAAD_WEBHOOK_URL", "")
+        # agent ke andar jo variable pehle se defined hai, uska naam.
+        # Khaali = agent_variables bhejenge hi nahi (Samvaad 422 deta hai).
+        self.samvaad_agent_variable = _env("SAMVAAD_AGENT_VARIABLE", "")
+        # initial_bot_message override (default off — opening script Samvaad ka rahe)
+        self.samvaad_use_overrides = _bool("SAMVAAD_USE_OVERRIDES", False)
         self.samvaad_dry_run = _bool("SAMVAAD_DRY_RUN", True)
         self.mcp_health_url = _env("MCP_HEALTH_URL", "https://rgt-mcp.onrender.com/api/health")
 

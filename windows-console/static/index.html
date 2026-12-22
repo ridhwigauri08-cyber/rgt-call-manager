@@ -899,7 +899,7 @@ function resetData(){
     </div>`);
 }
 async function doReset(){
-  try{ const r = await api('/api/admin/reset', {method:'POST', body:'{}'});
+  try{ const r = await apiForm('/api/admin/reset', {confirm:'RESET'});
     toast('Reset ho gaya'); closeModal(); go('dash');
   }catch(e){ toast('Reset fail: '+e.message); }
 }

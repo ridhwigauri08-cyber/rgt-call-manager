@@ -313,7 +313,12 @@ async def mcp_outbound(request: Request):
 
     # opening script Samvaad ka hi rahega — isliye initial_bot_message override nahi
     instruction = build_call_instruction(plan_text, customer_name)
-    app_config["agent_variables"] = {"instruction": instruction, "call_plan": plan_text[:1200]}
+    # Samvaad 422 deta hai agar agent ke andar variable defined na ho.
+    # Isliye sirf tab bhejein jab SAMVAAD_AGENT_VARIABLE set ho.
+    if settings.samvaad_agent_variable:
+        app_config["agent_variables"] = {settings.samvaad_agent_variable: instruction}
+    if settings.samvaad_use_overrides:
+        app_config["app_overrides"] = {"initial_bot_message": plan_text[:300]}
 
     def e164(value: str) -> str:
         d = digits(value)
@@ -329,7 +334,8 @@ async def mcp_outbound(request: Request):
             "url": settings.samvaad_webhook_url or (
                 settings.mcp_health_url.replace("/api/health", "") + "/samvaad/webhook"),
             "metadata": {"plan_item_id": item_id, "source": "rgt-call-manager",
-                         "display_id": settings.outbound_caller_id},
+                         "display_id": settings.outbound_caller_id,
+                         "instruction": instruction[:800], "call_plan": plan_text[:800]},
         },
     }
 
