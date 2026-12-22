@@ -1771,43 +1771,6 @@ class _McpTabState extends State<McpTab> {
       ),
     );
   }
-}
-
-// --------------------------------------------------------- KB training page
-class KbTrainPage extends StatefulWidget {
-  const KbTrainPage({super.key, required this.api});
-  final Api api;
-
-  @override
-  State<KbTrainPage> createState() => _KbTrainPageState();
-}
-
-class _KbTrainPageState extends State<KbTrainPage> {
-  bool _busy = true;
-  List<dynamic> _drafts = [];
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    setState(() => _busy = true);
-    try {
-      final items = await widget.api.kbDrafts();
-      if (!mounted) return;
-      setState(() {
-        _drafts = items;
-        _error = null;
-      });
-    } catch (e) {
-      if (mounted) setState(() => _error = '$e');
-    }
-    if (mounted) setState(() => _busy = false);
-  }
-
   Future<void> _liveInstruction(Map<String, dynamic> call, {bool suggest = false}) async {
     final id = call['id'] as int;
     var text = (call['instruction'] ?? '').toString();
@@ -1848,6 +1811,42 @@ class _KbTrainPageState extends State<KbTrainPage> {
     } catch (e) {
       _toast('Fail: $e');
     }
+  }
+}
+
+// --------------------------------------------------------- KB training page
+class KbTrainPage extends StatefulWidget {
+  const KbTrainPage({super.key, required this.api});
+  final Api api;
+
+  @override
+  State<KbTrainPage> createState() => _KbTrainPageState();
+}
+
+class _KbTrainPageState extends State<KbTrainPage> {
+  bool _busy = true;
+  List<dynamic> _drafts = [];
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _busy = true);
+    try {
+      final items = await widget.api.kbDrafts();
+      if (!mounted) return;
+      setState(() {
+        _drafts = items;
+        _error = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    }
+    if (mounted) setState(() => _busy = false);
   }
 
   void _toast(String text) {
