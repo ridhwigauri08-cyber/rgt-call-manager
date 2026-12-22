@@ -5,18 +5,19 @@ import 'screens.dart';
 
 void main() => runApp(const RgtApp());
 
-// Call-center palette: navy-blue base + amber/orange + white
-const kMatrixBg = Color(0xFF0A1622);      // deep navy-blue
-const kMatrixBg2 = Color(0xFF102636);     // gradient end (blue-green)
-const kCardDark = Color(0xFF132B3D);      // cards
-const kNeon = Color(0xFFFF8A1F);          // primary accent (orange)
-const kNeonDim = Color(0xFFFFC46B);       // soft amber
-const kBrandNavy = kMatrixBg;
-const kBrandAmber = Color(0xFFFFB020);    // yellow-amber
-const kBrandTeal = Color(0xFF2E86C1);     // blue feel
-const kGreen = Color(0xFF35D07F);
-const kRed = Color(0xFFFF5C5C);
-const kTextDim = Color(0xFFD3E2EE);
+// Light theme: white cards + dark text + amber/orange accent
+const kMatrixBg = Color(0xFFF4F7FB);      // page background
+const kMatrixBg2 = Color(0xFFE9EFF7);     // gradient end
+const kCardDark = Color(0xFFFFFFFF);      // cards
+const kNeon = Color(0xFFEA7C0C);          // primary accent (orange)
+const kNeonDim = Color(0xFFF59E0B);       // amber
+const kBrandNavy = Color(0xFF0F2233);     // text
+const kBrandAmber = Color(0xFFF59E0B);
+const kBrandTeal = Color(0xFF2E86C1);
+const kGreen = Color(0xFF16A34A);
+const kRed = Color(0xFFDC2626);
+const kTextDim = Color(0xFF5B7286);
+const kLine = Color(0xFFD5E0EC);
 
 /// Logo — asset na mile to RGT monogram dikhta hai (kabhi khaali nahi).
 class RgtLogo extends StatelessWidget {
@@ -59,13 +60,13 @@ class RgtApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        brightness: Brightness.dark,
-        colorScheme: const ColorScheme.dark(
+        brightness: Brightness.light,
+        colorScheme: const ColorScheme.light(
           primary: kNeon,
-          onPrimary: Color(0xFF1A1004),
+          onPrimary: Color(0xFFFFFFFF),
           secondary: kNeonDim,
           surface: kCardDark,
-          onSurface: Color(0xFFFFFFFF),
+          onSurface: kBrandNavy,
         ),
         scaffoldBackgroundColor: kMatrixBg,
         canvasColor: kMatrixBg,
@@ -75,19 +76,20 @@ class RgtApp extends StatelessWidget {
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
-            side: BorderSide(color: kNeon.withAlpha(70)),
+            side: const BorderSide(color: kLine),
           ),
         ),
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF0D1F2E),
-          foregroundColor: Color(0xFFFFFFFF),
+          backgroundColor: Color(0xFFFFFFFF),
+          foregroundColor: kBrandNavy,
           centerTitle: false,
           elevation: 0,
+          surfaceTintColor: Colors.white,
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
             backgroundColor: kNeon,
-            foregroundColor: const Color(0xFF1A1004),
+            foregroundColor: Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),

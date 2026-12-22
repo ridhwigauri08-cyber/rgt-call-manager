@@ -1,14 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'api.dart';
 
-const _navy = Color(0xFF102636);
-const _amber = Color(0xFFFFB020);
-const _green = Color(0xFF35D07F);
-const _red = Color(0xFFFF5C5C);
-const _teal = Color(0xFFFF8A1F);
-const _card = Color(0xFF132B3D);
-const _dim = Color(0xFFD3E2EE);
+const _navy = Color(0xFF0F2233);
+const _amber = Color(0xFFF59E0B);
+const _green = Color(0xFF16A34A);
+const _red = Color(0xFFDC2626);
+const _teal = Color(0xFFEA7C0C);
+const _card = Color(0xFFFFFFFF);
+const _dim = Color(0xFF5B7286);
+const _line = Color(0xFFD5E0EC);
 
 const brands = <List<String>>[
   ['assets/brands/rgt_smart_choice.png', 'RGT The Smart Choice'],
@@ -79,6 +82,89 @@ class _ErrorBox extends StatelessWidget {
 }
 
 // ------------------------------------------------------------------ dashboard
+/// Brands strip — left to right auto scroll (marquee), touch se pause.
+class BrandMarquee extends StatefulWidget {
+  const BrandMarquee({super.key});
+
+  @override
+  State<BrandMarquee> createState() => _BrandMarqueeState();
+}
+
+class _BrandMarqueeState extends State<BrandMarquee> {
+  final ScrollController _controller = ScrollController();
+  Timer? _timer;
+  bool _paused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(milliseconds: 40), (_) {
+      if (_paused || !_controller.hasClients) return;
+      final max = _controller.position.maxScrollExtent;
+      if (max <= 0) return;
+      final next = _controller.offset + 1.4;
+      _controller.jumpTo(next >= max ? 0 : next);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Widget _tile(List<String> brand) {
+    return Container(
+      width: 104,
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _line),
+        boxShadow: const [BoxShadow(color: Color(0x110F2233), blurRadius: 8, offset: Offset(0, 3))],
+      ),
+      child: Column(
+        children: [
+          Expanded(
+            child: Image.asset(brand[0], fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) =>
+                    const Icon(Icons.image_not_supported, size: 20, color: _dim)),
+          ),
+          const SizedBox(height: 6),
+          Text(brand[1],
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  fontSize: 9, height: 1.2, color: _navy, fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = [...brands, ...brands];
+    return SizedBox(
+      height: 104,
+      child: Listener(
+        onPointerDown: (_) => _paused = true,
+        onPointerUp: (_) => _paused = false,
+        onPointerCancel: (_) => _paused = false,
+        child: ListView.separated(
+          controller: _controller,
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          itemCount: items.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          itemBuilder: (context, index) => _tile(items[index]),
+        ),
+      ),
+    );
+  }
+}
+
 class DashboardTab extends StatefulWidget {
   const DashboardTab({super.key, required this.api});
   final Api api;
@@ -169,47 +255,7 @@ class _DashboardTabState extends State<DashboardTab> {
               const SizedBox(height: 18),
               const Text('RGT Group brands', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
               const SizedBox(height: 10),
-              SizedBox(
-                height: 104,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: brands.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 10),
-                  itemBuilder: (context, index) {
-                    final brand = brands[index];
-                    return Container(
-                      width: 100,
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF16324A),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFFFB020).withAlpha(110)),
-                      ),
-                      child: Column(
-                        children: [
-                          Expanded(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: Image.asset(brand[0], fit: BoxFit.contain,
-                                  errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported, size: 20)),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(brand[1],
-                              maxLines: 2,
-                              textAlign: TextAlign.center,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  fontSize: 9,
-                                  height: 1.2,
-                                  color: Color(0xFFFFFFFF),
-                                  fontWeight: FontWeight.w600)),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
+              const BrandMarquee(),
               const SizedBox(height: 10),
               const Text(
                 'RGT Call Manager — RGT Gola Gaddi aur RGT The Smart Choice ki enquiry handle karta hai, '
@@ -1530,6 +1576,90 @@ class _McpTabState extends State<McpTab> {
             const SizedBox(width: 8),
             IconButton(onPressed: _busy ? null : _load, icon: const Icon(Icons.refresh)),
           ]),
+          if (_live.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Row(children: [
+              const Icon(Icons.graphic_eq, size: 16, color: _green),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text('Live calls (${_live.length})',
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              ),
+              TextButton(onPressed: _busy ? null : _load, child: const Text('Refresh')),
+            ]),
+            ..._live.take(5).map((c) {
+              final tail = (c['transcript_tail'] as List?)?.join('\n') ?? '';
+              final instruction = '${c['instruction'] ?? ''}'.trim();
+              return Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: c['direction'] == 'outbound'
+                                ? _amber.withAlpha(30)
+                                : _green.withAlpha(30),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text('${c['direction']}',
+                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text('${c['from'] ?? ''} → ${c['to'] ?? ''}',
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                        ),
+                        Text('${c['status'] ?? ''}',
+                            style: const TextStyle(fontSize: 10, color: _dim)),
+                      ]),
+                      const SizedBox(height: 6),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF7FAFD),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: _line),
+                        ),
+                        child: Text(
+                          tail.isEmpty ? 'Abhi transcript nahi aaya…' : tail,
+                          style: const TextStyle(fontSize: 10.5, height: 1.35),
+                          maxLines: 6,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(instruction.isEmpty ? 'Koi live instruction nahi' : 'Instruction: $instruction',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 10.5, color: _dim)),
+                      const SizedBox(height: 6),
+                      Row(children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => _liveInstruction(c, suggest: true),
+                            child: const Text('AI suggestion', style: TextStyle(fontSize: 11)),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: () => _liveInstruction(c),
+                            child: const Text('Instruction', style: TextStyle(fontSize: 11)),
+                          ),
+                        ),
+                      ]),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ],
           const SizedBox(height: 10),
           Row(children: [
             const Expanded(child: Text('Outbound plan', style: TextStyle(fontWeight: FontWeight.w700))),
@@ -1668,6 +1798,48 @@ class _KbTrainPageState extends State<KbTrainPage> {
       if (mounted) setState(() => _error = '$e');
     }
     if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _liveInstruction(Map<String, dynamic> call, {bool suggest = false}) async {
+    final id = call['id'] as int;
+    var text = (call['instruction'] ?? '').toString();
+    if (suggest) {
+      try {
+        final r = await widget.api.liveSuggest(id);
+        text = (r['suggestion'] ?? '').toString();
+      } catch (e) {
+        _toast('AI suggestion fail: $e');
+        return;
+      }
+    }
+    if (!mounted) return;
+    final controller = TextEditingController(text: text);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Live instruction'),
+        content: TextField(
+          controller: controller,
+          maxLines: 8,
+          decoration: const InputDecoration(hintText: 'Shubh ko kya karna hai…'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Band')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Bhejein'),
+          ),
+        ],
+      ),
+    );
+    if (result == null || result.isEmpty) return;
+    try {
+      await widget.api.sendLiveInstruction(id, result);
+      _toast('Instruction bhej diya');
+      _load();
+    } catch (e) {
+      _toast('Fail: $e');
+    }
   }
 
   void _toast(String text) {

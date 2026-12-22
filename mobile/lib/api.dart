@@ -191,6 +191,16 @@ class Api {
     return _decode(res);
   }
 
+  Future<Map<String, dynamic>> _patchJson(
+      String path, Map<String, dynamic> body) async {
+    final res = await http.patch(
+      Uri.parse('$baseUrl$path'),
+      headers: {..._headers(), 'Content-Type': 'application/json'},
+      body: jsonEncode(body),
+    );
+    return _decode(res);
+  }
+
   Future<Map<String, dynamic>> _postJson(
       String path, Map<String, dynamic> body) async {
     final res = await http.post(
@@ -300,6 +310,25 @@ class Api {
 
   Future<Map<String, dynamic>> leadFromCall(int callId) =>
       _postJson('/api/mcp/lead-from-call/$callId', {});
+
+  // ------------------------------------------------ live calls (console jaisa)
+  Future<List<dynamic>> liveCalls() async {
+    final data = await _get('/api/mcp/live');
+    return (data['calls'] as List?) ?? [];
+  }
+
+  Future<Map<String, dynamic>> liveDetail(int callId) => _get('/api/mcp/live/$callId');
+
+  Future<Map<String, dynamic>> liveSuggest(int callId) =>
+      _postJson('/api/mcp/live/$callId/suggest', {});
+
+  Future<Map<String, dynamic>> sendLiveInstruction(int callId, String instruction) =>
+      _postJson('/api/mcp/live/$callId/instruction', {'instruction': instruction});
+
+  Future<Map<String, dynamic>> planItem(int id) => _get('/api/mcp/plan/$id');
+
+  Future<Map<String, dynamic>> planPatch(int id, Map<String, dynamic> body) =>
+      _patchJson('/api/mcp/plan/$id', body);
 
   Future<Map<String, dynamic>> planAi({int limit = 25}) =>
       _postJson('/api/mcp/plan/ai', {'limit': limit});
