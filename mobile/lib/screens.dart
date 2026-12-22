@@ -1348,6 +1348,7 @@ class _McpTabState extends State<McpTab> {
   Map<String, dynamic> _status = {};
   List<dynamic> _plan = [];
   List<dynamic> _calls = [];
+  List<dynamic> _live = [];
   String? _error;
 
   @override
@@ -1365,11 +1366,18 @@ class _McpTabState extends State<McpTab> {
       final status = await widget.api.mcpStatus();
       final plan = await widget.api.mcpPlan();
       final calls = await widget.api.mcpCalls();
+      List<dynamic> live = [];
+      try {
+        live = await widget.api.liveCalls();
+      } catch (_) {
+        live = [];
+      }
       if (!mounted) return;
       setState(() {
         _status = status;
         _plan = plan;
         _calls = calls;
+        _live = live;
       });
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
