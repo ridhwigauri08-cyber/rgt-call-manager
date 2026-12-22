@@ -166,8 +166,8 @@
 /* ============================== state ============================== */
 const TABS = [
   ['dash','Dashboard','1'], ['calls','Calls','2'], ['enq','Enquiries','3'],
-  ['plan','Outbound plan','4'], ['mcp','MCP bridge','5'], ['kb','Knowledge base','6'],
-  ['users','Team','7'], ['guide','App guide','8'], ['set','Settings','9'],
+  ['plan','Outbound plan','4'], ['live','Live calls','5'], ['mcp','MCP bridge','6'], ['kb','Knowledge base','7'],
+  ['users','Team','8'], ['guide','App guide','9'], ['set','Settings','10'],
 ];
 const BRANDS = [
   ['rgt_smart_choice.png','RGT The Smart Choice'],
@@ -278,12 +278,16 @@ function startAuto(){
 }
 function go(tab){
   S.tab = tab;
+  if(S.liveTimer){ clearInterval(S.liveTimer); S.liveTimer = null; }
+  if(tab === 'live'){
+    S.liveTimer = setInterval(()=>{ if(S.tab==='live') renderLive().catch(()=>{}); }, 5000);
+  }
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
   document.getElementById('page-title').textContent = (TABS.find(t=>t[0]===tab)||['','Dashboard'])[1];
   const view = document.getElementById('view');
   view.innerHTML = '<div class="card"><span class="muted">load ho raha hai…</span></div>';
-  const fn = {dash:renderDash, calls:renderCalls, enq:renderEnq, plan:renderPlan, mcp:renderMcp,
-              kb:renderKb, users:renderUsers, guide:renderGuide, set:renderSet}[tab];
+  const fn = {dash:renderDash, calls:renderCalls, enq:renderEnq, plan:renderPlan, live:renderLive,
+              mcp:renderMcp, kb:renderKb, users:renderUsers, guide:renderGuide, set:renderSet}[tab];
   fn().catch(e=>{ view.innerHTML = `<div class="card"><b>Error:</b> ${esc(e.message)}</div>`; });
 }
 document.addEventListener('keydown', e=>{
@@ -592,6 +596,7 @@ async function renderPlan(){
         <td class="muted">${esc((p.answer_text||'').slice(0,110))}</td>
         <td class="row">
           <button class="btn sm" onclick="callItem(${p.id})">Call</button>
+          <button class="btn ghost sm" onclick="planEdit(${p.id})">Edit</button>
           <button class="btn ghost sm" onclick="planStatus(${p.id})">Status</button>
         </td>
       </tr>`).join('') || '<tr><td colspan="7" class="empty">Plan khaali — Plan AI dabayein</td></tr>'}</tbody></table>
@@ -607,6 +612,43 @@ async function generatePlan(){
     toast(`Plan: ${r.created||0} bane`); go('plan');
   }catch(e){ toast('Fail: '+e.message); }
 }
+async function planEdit(id){
+  openModal('Plan item #'+id+' edit', '<span class="muted">load…</span>');
+  try{
+    const d = await api('/api/mcp/plan/'+id);
+    const p = d.item || {};
+    document.getElementById('modal-box').innerHTML = `
+      <h3>Plan item #${id}</h3>
+      <label class="fld">Naam</label><input id="pe-name" value="${esc(p.name||'')}">
+      <label class="fld">Phone</label><input id="pe-phone" value="${esc(p.phone||'')}">
+      <label class="fld">Topic</label>
+      <input id="pe-topic" value="${esc(p.query_type||'general')}">
+      <label class="fld">Priority</label><input id="pe-prio" type="number" value="${p.priority||0}">
+      <label class="fld">Instruction (Shubh ke liye)</label>
+      <textarea id="pe-instr">${esc(p.answer_text||'')}</textarea>
+      <label class="fld">Status</label>
+      <select id="pe-status">${PLAN_STATUS.map(([v,l])=>
+        `<option value="${v}" ${p.status===v?'selected':''}>${l}</option>`).join('')}</select>
+      <div class="row" style="margin-top:14px;justify-content:flex-end">
+        <button class="btn" onclick="planSave(${id})">Save</button>
+        <button class="btn ghost" onclick="closeModal()">Band</button></div>`;
+  }catch(e){ document.getElementById('modal-box').innerHTML = `<h3>Error</h3><div class="mono">${esc(e.message)}</div>`; }
+}
+async function planSave(id){
+  const body = {
+    name: document.getElementById('pe-name').value.trim(),
+    phone: document.getElementById('pe-phone').value.trim(),
+    query_type: document.getElementById('pe-topic').value.trim(),
+    priority: Number(document.getElementById('pe-prio').value || 0),
+    answer_text: document.getElementById('pe-instr').value.trim(),
+    status: document.getElementById('pe-status').value,
+  };
+  try{
+    await api('/api/mcp/plan/'+id, {method:'PATCH', body:JSON.stringify(body)});
+    toast('Plan item update ho gaya'); closeModal(); go('plan');
+  }catch(e){ toast('Save fail: '+e.message); }
+}
+
 async function planStatus(id){
   openModal('Plan item #'+id+' ka status', `
     <label class="fld">Status</label>
@@ -644,6 +686,69 @@ async function doCall(itemId){
                     : 'Call shuru: '+(r.call_uuid||r.call_id||''));
     closeModal(); go('plan');
   }catch(e){ toast('Call fail: '+e.message); }
+}
+
+/* ============================== live calls ============================== */
+async function renderLive(){
+  const data = await api('/api/mcp/live').catch(()=>({calls:[]}));
+  const rows = data.calls || [];
+  const box = document.getElementById('view');
+  if(!box) return;
+  box.innerHTML = `
+    <div class="row" style="margin-bottom:12px">
+      <span class="chip ${rows.length?'ok':''}">${rows.length} chal rahi call</span>
+      <span class="chip">har 5s auto-refresh</span>
+      <button class="btn ghost sm" onclick="renderLive()">Ab refresh</button>
+    </div>
+    ${rows.length ? rows.map(c=>`
+      <div class="card" style="margin-bottom:12px">
+        <div class="row">
+          <span class="pill ${c.direction==='outbound'?'warn':'ok'}">${esc(c.direction)}</span>
+          <b style="font-size:14px">${esc(ph(c.from))} → ${esc(ph(c.to))}</b>
+          <span class="pill blue">${esc(c.query_label)}</span>
+          <span class="pill">${esc(c.status)}</span>
+          <span class="muted">${esc(c.started_ist)}</span>
+          <div class="spacer" style="flex:1"></div>
+          <button class="btn ghost sm" onclick="liveSuggest(${c.id})">AI suggestion</button>
+        </div>
+        <div class="split" style="margin-top:10px">
+          <div>
+            <div class="label muted">Live log (transcript)</div>
+            <div class="mono" style="max-height:190px;overflow:auto;background:#f7fafd;border:1px solid var(--line);border-radius:10px;padding:10px">
+              ${c.transcript_tail && c.transcript_tail.length ? c.transcript_tail.map(l=>esc(l)).join('<br>') : 'Abhi transcript nahi aaya…'}
+            </div>
+          </div>
+          <div>
+            <div class="label muted">Live instruction (Shubh ke liye)</div>
+            <textarea id="li-${c.id}" style="min-height:120px">${esc(c.instruction||'')}</textarea>
+            <div class="row" style="margin-top:8px">
+              <button class="btn sm" onclick="liveSend(${c.id})">Shubh ko bhejein</button>
+              <button class="btn ghost sm" onclick="liveSuggest(${c.id})">AI se banao</button>
+            </div>
+          </div>
+        </div>
+      </div>`).join('') : '<div class="card empty">Abhi koi call nahi chal rahi</div>'}`;
+}
+
+async function liveSuggest(callId){
+  try{
+    const r = await api(`/api/mcp/live/${callId}/suggest`, {method:'POST', body:'{}'});
+    const box = document.getElementById('li-'+callId);
+    if(box){ box.value = r.suggestion || ''; }
+    toast('AI suggestion taiyar — check karke bhejein');
+  }catch(e){ toast('Suggest fail: '+e.message); }
+}
+
+async function liveSend(callId){
+  const box = document.getElementById('li-'+callId);
+  const text = (box?.value || '').trim();
+  if(!text){ toast('Instruction khaali hai'); return; }
+  try{
+    await api(`/api/mcp/live/${callId}/instruction`, {method:'POST',
+      body:JSON.stringify({instruction:text})});
+    toast('Instruction Shubh ke liye bhej diya');
+    renderLive();
+  }catch(e){ toast('Fail: '+e.message); }
 }
 
 /* ============================== MCP ============================== */
