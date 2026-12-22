@@ -4,14 +4,14 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 
-const _navy = Color(0xFF0F2233);
-const _amber = Color(0xFFF59E0B);
-const _green = Color(0xFF16A34A);
-const _red = Color(0xFFDC2626);
-const _teal = Color(0xFFEA7C0C);
+const _navy = Color(0xFF10243A);
+const _amber = Color(0xFF1F6FB2);
+const _green = Color(0xFF15803D);
+const _red = Color(0xFFB91C1C);
+const _teal = Color(0xFF2E86C1);
 const _card = Color(0xFFFFFFFF);
-const _dim = Color(0xFF4A6076);
-const _line = Color(0xFFC9D7E5);
+const _dim = Color(0xFF5A6B7C);
+const _line = Color(0xFFD6DEE8);
 
 const brands = <List<String>>[
   ['assets/brands/rgt_smart_choice.png', 'RGT The Smart Choice'],

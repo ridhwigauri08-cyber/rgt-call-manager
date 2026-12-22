@@ -5,19 +5,19 @@ import 'screens.dart';
 
 void main() => runApp(const RgtApp());
 
-// Light theme: white cards + dark text + amber/orange accent
-const kMatrixBg = Color(0xFFEDF2F9);      // page background
-const kMatrixBg2 = Color(0xFFE2EAF4);     // gradient end
-const kCardDark = Color(0xFFFFFFFF);      // cards
-const kNeon = Color(0xFFEA7C0C);          // primary accent (orange)
-const kNeonDim = Color(0xFFF59E0B);       // amber
-const kBrandNavy = Color(0xFF0F2233);     // text
-const kBrandAmber = Color(0xFFF59E0B);
-const kBrandTeal = Color(0xFF2E86C1);
-const kGreen = Color(0xFF16A34A);
-const kRed = Color(0xFFDC2626);
-const kTextDim = Color(0xFF4A6076);
-const kLine = Color(0xFFC9D7E5);
+// Call-center theme: blue + white + grey
+const kMatrixBg = Color(0xFFF2F5F9);      // page background (light grey-blue)
+const kMatrixBg2 = Color(0xFFE4EBF3);     // gradient end (grey)
+const kCardDark = Color(0xFFFFFFFF);      // cards (white)
+const kNeon = Color(0xFF1F6FB2);          // primary accent (blue)
+const kNeonDim = Color(0xFF2E86C1);       // lighter blue
+const kBrandNavy = Color(0xFF10243A);     // text (dark navy-grey)
+const kBrandAmber = Color(0xFF5A6B7C);    // secondary (grey)
+const kBrandTeal = Color(0xFF4A90C2);     // soft blue
+const kGreen = Color(0xFF15803D);
+const kRed = Color(0xFFB91C1C);
+const kTextDim = Color(0xFF5A6B7C);
+const kLine = Color(0xFFD6DEE8);
 
 /// Logo — asset na mile to RGT monogram dikhta hai (kabhi khaali nahi).
 class RgtLogo extends StatelessWidget {
@@ -242,7 +242,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final (statusColor, statusText) = _statusView;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0B1A28),
+      backgroundColor: const Color(0xFF0F2A44),
       body: MatrixBackground(
         dark: true,
         child: SafeArea(
@@ -363,7 +363,7 @@ class MatrixBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = dark
-        ? const [Color(0xFF0B1A28), Color(0xFF14293C), Color(0xFF0B1A28)]
+        ? const [Color(0xFF0F2A44), Color(0xFF1B3E5C), Color(0xFF0F2A44)]
         : const [kMatrixBg, kMatrixBg2, kMatrixBg];
     return Stack(
       children: [
@@ -400,7 +400,7 @@ class _MatrixPainter extends CustomPainter {
 
     final amber = Paint()
       ..shader = RadialGradient(
-        colors: [const Color(0xFFFF8A1F).withAlpha(dark ? 40 : 24), Colors.transparent],
+        colors: [const Color(0xFF5A6B7C).withAlpha(dark ? 34 : 18), Colors.transparent],
       ).createShader(Rect.fromCircle(
           center: Offset(size.width * 0.1, size.height * 0.88), radius: size.width * 0.85));
     canvas.drawRect(Offset.zero & size, amber);
