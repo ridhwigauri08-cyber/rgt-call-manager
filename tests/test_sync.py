@@ -24,9 +24,14 @@ def login(client: TestClient) -> TestClient:
     return client
 
 
-def _post(client, path, payload):
-    return client.post(path, content=json.dumps(payload),
-                       headers={"Content-Type": "application/json"})
+SYNC_SECRET = "test-sync-secret"
+
+
+def _post(client, path, payload, auth=True):
+    headers = {"Content-Type": "application/json"}
+    if auth:  # Phase 0: sync endpoints fail-closed hain
+        headers["X-Sync-Token"] = SYNC_SECRET
+    return client.post(path, content=json.dumps(payload), headers=headers)
 
 
 def test_enquiry_answered_from_admin_catalog(client):
@@ -116,7 +121,7 @@ def test_sync_signature_guard(client, monkeypatch):
     monkeypatch.setattr(settings, "sync_secret", "sync-secret-123")
     payload = {"source": "kisan_app", "external_id": "SIG-1", "phone": "9666600066",
                "query": "rate kya hai"}
-    denied = _post(client, "/sync/enquiry", payload)
+    denied = _post(client, "/sync/enquiry", payload, auth=False)
     assert denied.status_code == 401
     allowed = client.post("/sync/enquiry?token=sync-secret-123", content=json.dumps(payload),
                           headers={"Content-Type": "application/json"})
@@ -262,7 +267,7 @@ def test_khatabook_header_auth(client, monkeypatch):
     monkeypatch.setattr(settings, "khatabook_keys", ["kb-key-1", "kb-key-2"])
     payload = {"entity": "account",
                "data": {"name": "Header Test", "mobile": "9844400011", "balance": "900"}}
-    denied = _post(client, "/sync/ledger", payload)
+    denied = _post(client, "/sync/ledger", payload, auth=False)
     assert denied.status_code == 401
 
     ok1 = client.post("/sync/ledger", content=json.dumps(payload),

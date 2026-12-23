@@ -9,6 +9,9 @@ from fastapi.testclient import TestClient
 from app import analytics, db, kb, outbound, vobiz
 from app.main import app
 
+# Phase 0: /vobiz/* ab WEBHOOK_TOKEN maangta hai (fail-closed)
+WEBHOOK = {"token": "test-webhook-token"}
+
 INBOUND_FORM = {
     "CallUUID": "uuid-in-1",
     "From": "9876543210",
@@ -49,7 +52,7 @@ def test_login_flow(client):
 
 
 def test_inbound_answer_returns_vobiz_xml(client):
-    response = client.post("/vobiz/answer", data=INBOUND_FORM)
+    response = client.post("/vobiz/answer", params=WEBHOOK, data=INBOUND_FORM)
     assert response.status_code == 200
     body = response.text
     assert body.startswith('<?xml version="1.0" encoding="UTF-8"?>')
@@ -70,9 +73,9 @@ def test_inbound_answer_returns_vobiz_xml(client):
 
 
 def test_missed_call_creates_callback_plan_item(client):
-    client.post("/vobiz/answer", data={**INBOUND_FORM, "CallUUID": "uuid-miss-1",
+    client.post("/vobiz/answer", params=WEBHOOK, data={**INBOUND_FORM, "CallUUID": "uuid-miss-1",
                                        "From": "9812345678"})
-    action = client.post("/vobiz/dial-action", data={
+    action = client.post("/vobiz/dial-action", params=WEBHOOK, data={
         "CallUUID": "uuid-miss-1", "DialALegUUID": "uuid-miss-1",
         "DialBLegUUID": "", "DialHangupCause": "NO_ANSWER",
     })
@@ -86,9 +89,9 @@ def test_missed_call_creates_callback_plan_item(client):
 
 
 def test_answered_call_and_recording(client):
-    client.post("/vobiz/answer", data={**INBOUND_FORM, "CallUUID": "uuid-ans-1",
+    client.post("/vobiz/answer", params=WEBHOOK, data={**INBOUND_FORM, "CallUUID": "uuid-ans-1",
                                        "From": "9700112233"})
-    client.post("/vobiz/dial-action", data={
+    client.post("/vobiz/dial-action", params=WEBHOOK, data={
         "CallUUID": "uuid-ans-1", "DialBLegUUID": "bleg-1",
         "DialRingDuration": "12",
     })
@@ -96,14 +99,14 @@ def test_answered_call_and_recording(client):
     assert call["status"] == "answered"
     assert call["answered_at"]
 
-    client.post("/vobiz/recording", data={
+    client.post("/vobiz/recording", params=WEBHOOK, data={
         "call_uuid": "uuid-ans-1", "record_url": "https://cdn.vobiz.ai/rec-1.mp3",
         "recording_duration": "95", "recording_id": "rec-1",
     })
     call = db.call_by_uuid("uuid-ans-1")
     assert call["recording_url"] == "https://cdn.vobiz.ai/rec-1.mp3"
 
-    client.post("/vobiz/hangup", data={
+    client.post("/vobiz/hangup", params=WEBHOOK, data={
         "CallUUID": "uuid-ans-1", "Duration": "95", "HangupCause": "NORMAL_CLEARING",
     })
     call = db.call_by_uuid("uuid-ans-1")
@@ -185,7 +188,7 @@ def test_outbound_answer_dials_customer(client):
         "'pending', ?, ?)",
         (db.now_iso(), db.now_iso()),
     )
-    response = client.post(f"/vobiz/outbound-answer?plan_id={item_id}",
+    response = client.post(f"/vobiz/outbound-answer?plan_id={item_id}&token=test-webhook-token",
                            data={"CallUUID": "uuid-out-2"})
     assert response.status_code == 200
     assert "919812345678" in response.text
@@ -194,7 +197,7 @@ def test_outbound_answer_dials_customer(client):
 
 def test_webhook_token_guard(client, monkeypatch):
     monkeypatch.setattr(vobiz.settings, "webhook_token", "s3cret")
-    assert client.post("/vobiz/answer", data=INBOUND_FORM).status_code == 403
+    assert client.post("/vobiz/answer", params=WEBHOOK, data=INBOUND_FORM).status_code == 403
     ok = client.post("/vobiz/answer?token=s3cret",
                      data={**INBOUND_FORM, "CallUUID": "uuid-token-1"})
     assert ok.status_code == 200
@@ -210,7 +213,7 @@ def test_pages_render(client):
 
 
 def test_call_detail_and_update(client):
-    client.post("/vobiz/answer", data={**INBOUND_FORM, "CallUUID": "uuid-detail-1",
+    client.post("/vobiz/answer", params=WEBHOOK, data={**INBOUND_FORM, "CallUUID": "uuid-detail-1",
                                        "From": "9555667788"})
     call = db.call_by_uuid("uuid-detail-1")
     login(client)
@@ -236,7 +239,7 @@ def _write_temp(text: str, suffix: str):
 
 def test_json_api_for_mobile(client):
     """Flutter app in JSON endpoints ko use karta hai."""
-    client.post("/vobiz/answer", data={**INBOUND_FORM, "CallUUID": "uuid-api-1",
+    client.post("/vobiz/answer", params=WEBHOOK, data={**INBOUND_FORM, "CallUUID": "uuid-api-1",
                                        "From": "9777700011"})
     login(client)
 
@@ -250,7 +253,8 @@ def test_json_api_for_mobile(client):
 
     enq = client.post("/sync/enquiry",
                       json={"source": "kisan_app", "queryId": "API-1",
-                            "mobile": "9777700022", "question": "rate kya hai"}).json()
+                            "mobile": "9777700022", "question": "rate kya hai"},
+                      headers={"X-Sync-Token": "test-sync-secret"}).json()
     listing = client.get("/api/enquiries").json()
     assert listing["count"] >= 1
 
@@ -258,3 +262,42 @@ def test_json_api_for_mobile(client):
         answered = client.post(f"/api/enquiries/{enq['enquiry_id']}/answer",
                                data={"answer": "Rate 1850 per sqft hai"}).json()
         assert answered["ok"] is True
+
+
+def test_mobile_admin_apis(client):
+    """Users, KB CRUD, enquiry detail, info aur reset — sab server par."""
+    login(client)
+
+    assert client.get("/api/me").json()["role"] == "admin"
+
+    created = client.post("/api/users", data={"username": "sunita", "password": "secret123",
+                                              "role": "executive"}).json()
+    assert created["ok"] and created["username"] == "sunita"
+    assert any(u["username"] == "sunita" for u in client.get("/api/users").json()["users"])
+
+    upd = client.patch(f"/api/users/{created['id']}",
+                       data={"password": "newsecret1", "role": "admin"}).json()
+    assert upd["changed"] is True
+    assert client.delete(f"/api/users/{created['id']}").json()["ok"] is True
+
+    entry = client.post("/api/kb", data={"question": "40x60 rate?", "answer": "1850 per sqft",
+                                         "category": "price", "tags": "plot"}).json()
+    assert entry["ok"]
+    assert client.patch(f"/api/kb/{entry['id']}", data={"answer": "1900 per sqft"}).json()["ok"]
+    assert client.delete(f"/api/kb/{entry['id']}").json()["ok"] is True
+
+    enq = client.post("/sync/enquiry", headers={"X-Sync-Token": "test-sync-secret"},
+                      json={"source": "kisan_app", "queryId": "API-DETAIL",
+                                             "mobile": "9777700033",
+                                             "question": "plot ka rate kitna hai"}).json()
+    detail = client.get(f"/api/enquiries/{enq['enquiry_id']}").json()
+    assert detail["enquiry"]["id"] == enq["enquiry_id"]
+    assert "customer" in detail and "calls" in detail
+
+    info = client.get("/api/info").json()
+    assert info["about"]["app"] == "RGT Call Manager"
+    assert len(info["instructions"]) >= 5
+
+    reset = client.post("/api/admin/reset", data={"confirm": "RESET"}).json()
+    assert reset["ok"] is True
+    assert "calls" in reset["deleted"]
