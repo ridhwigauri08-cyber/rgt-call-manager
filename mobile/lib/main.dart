@@ -484,7 +484,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.2,
-                        color: Color(0xFFFFFFFF))),
+                        color: kBrandNavy)),
                 SizedBox(height: 1),
                 Text('An Initiative of RGT Group Telhara',
                     style: TextStyle(fontSize: 10.5, color: kTextDim)),
