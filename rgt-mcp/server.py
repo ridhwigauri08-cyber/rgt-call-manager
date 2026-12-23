@@ -35,7 +35,9 @@ DATABASE_URL = os.environ.get("DATABASE_URL", "")
 MCP_TOKEN = os.environ.get("MCP_TOKEN", "")
 # Indus/Sarvam connector MCP par 401 dekhe to OAuth discovery maangta hai
 # ("could not discover OAuth endpoints"). Default open — tools apne DB tak hi hain.
-MCP_ALLOW_OPEN = os.environ.get("MCP_ALLOW_OPEN", "1") not in ("0", "false", "False", "")
+# Phase 0: pehle default "1" tha, yaani MCP server internet par khula rehta tha
+# (kisi bhi phone ka naam/balance, aur write tools). Ab default band hai.
+MCP_ALLOW_OPEN = os.environ.get("MCP_ALLOW_OPEN", "0") not in ("0", "false", "False", "")
 CALL_MANAGER_URL = os.environ.get("CALL_MANAGER_URL", "").rstrip("/")
 CALL_MANAGER_TOKEN = os.environ.get("CALL_MANAGER_TOKEN", "")
 MCP_PATH = os.environ.get("MCP_PATH", "/mcp")
