@@ -397,6 +397,12 @@ async def login_page(request: Request):
 
 @app.post("/login")
 async def login_submit(request: Request, username: str = Form(""), password: str = Form("")):
+    errors = list(getattr(settings, "config_errors", []))
+    if any("ADMIN_PASSWORD" in e for e in errors):
+        return JSONResponse(
+            {"ok": False, "error": "Server config adhura: " + "; ".join(errors)},
+            status_code=503,
+        )
     if not auth.check_credentials(username.strip(), password):
         return render(request, "login.html", error="Galat username ya password.")
     response = RedirectResponse("/", status_code=303)
@@ -820,8 +826,11 @@ async def settings_connectors(request: Request, kisan_url: str = Form(""),
 @app.get("/api/health")
 async def health():
     stats = db.call_stats(1)
+    errors = list(getattr(settings, "config_errors", []))
     return JSONResponse({
-        "status": "ok",
+        "status": "ok" if not errors else "config_error",
+        "config_ok": not errors,
+        "config_errors": errors,
         "build": BUILD,
         "vobiz_configured": settings.vobiz_configured,
         "calls_today": stats["today"],

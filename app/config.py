@@ -133,11 +133,19 @@ class Settings:
         # Phase 0: koi default password nahi. Pehle "rgt@2026" chhapa hua tha,
         # isliye jo deploy env bhool jaata tha wo khula pada tha.
         self.admin_password = _env("ADMIN_PASSWORD", "")
-        if not self.admin_password or self.admin_password == "rgt@2026":
-            raise RuntimeError(
-                "ADMIN_PASSWORD set nahi hai (ya purana default 'rgt@2026' hai). "
-                ".env / environment me mazboot password daalein, phir app chalayein."
-            )
+
+        # Phase 0 (fix): import par crash nahi — errors collect karte hain taaki
+        # /api/health me wajah dikhe aur login clear 503 de. Login tab bhi band
+        # rehta hai jab tak ADMIN_PASSWORD set na ho (fail-closed).
+        self.config_errors: list[str] = []
+        if not self.admin_password:
+            self.config_errors.append("ADMIN_PASSWORD set nahi hai")
+        elif self.admin_password == "rgt@2026":
+            self.config_errors.append("ADMIN_PASSWORD purana default 'rgt@2026' hai — badlein")
+        if not self.webhook_token:
+            self.config_errors.append("WEBHOOK_TOKEN set nahi hai (/vobiz/* 503 dega)")
+        if not self.sync_secret:
+            self.config_errors.append("SYNC_SECRET set nahi hai (sync 503 dega)")
         self.session_hours = int(_env("SESSION_HOURS", "12"))
         self.cookie_secure = _bool("COOKIE_SECURE", False)
         secret = _env("SESSION_SECRET", "")
