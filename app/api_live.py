@@ -142,18 +142,34 @@ async def live_set_instruction(request: Request, call_id: int):
 
 
 @router.get("/api/mcp/live/{call_id}/instruction")
-def live_get_instruction(call_id: int):
-    """Agent (Shubh) call ke dauraan isse latest instruction padhta hai."""
+def live_get_instruction(call_id: int, request: Request):
+    """Agent (Shubh) call ke dauraan isse latest instruction padhta hai.
+
+    Phase 2C (CM-R9): pehle ye bina auth ka tha — koi bhi call_id ghumakar instruction
+    (customer ka naam, bakaya) padh sakta tha. Ab session ya service token chahiye.
+    """
+    try:
+        _session_or_service(request)
+    except PermissionError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=401)
     return {"ok": True, "call_id": call_id, "instruction": _instruction_for(call_id)}
 
 
 @router.get("/api/mcp/agent/instruction")
-def live_lookup_instruction(call_id: int = 0, call_uuid: str = "", interaction_id: str = ""):
+def live_lookup_instruction(request: Request, call_id: int = 0, call_uuid: str = "",
+                            interaction_id: str = ""):
     """Shubh (Samvaad agent) ke HTTP tool ke liye — call_id ya call_uuid se instruction.
+
+    Phase 2C (CM-R9): ab auth chahiye — session cookie YA service token
+    (`?token=<SYNC_SECRET>` / `x-sync-token`). Agent ki config me wahi token daalna hoga.
 
     Query: ?call_uuid=sarvam-xxxx  (agent ke paas interaction_id hota hai)
            ?call_id=123
     """
+    try:
+        _session_or_service(request)
+    except PermissionError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=401)
     row = None
     if call_id:
         rows = db.q("SELECT id FROM calls WHERE id = ?", (call_id,))

@@ -7,6 +7,7 @@ Docs: https://www.vobiz.ai/docs  (auth headers X-Auth-ID / X-Auth-Token)
 """
 from __future__ import annotations
 
+import time
 from urllib.parse import urlencode
 from xml.sax.saxutils import escape
 
@@ -43,11 +44,26 @@ def _url(path: str) -> str:
 
 
 def _post(path: str, payload: dict) -> dict:
-    try:
-        with httpx.Client(timeout=settings.vobiz_timeout) as client:
-            resp = client.post(_url(path), json=payload, headers=_headers())
-    except httpx.HTTPError as exc:
-        raise VobizError(f"Vobiz unreachable: {exc}") from exc
+    # Phase 2C (BUG-13): ek transient 502/timeout se click-to-call fail ho jaata tha aur item
+    # 30 minute tak 'calling' pada rehta tha. Ab 3 koshish, thoda badhta wait (0.5s, 1.5s).
+    last_exc = None
+    resp = None
+    for attempt in range(3):
+        try:
+            with httpx.Client(timeout=settings.vobiz_timeout) as client:
+                resp = client.post(_url(path), json=payload, headers=_headers())
+        except httpx.HTTPError as exc:
+            last_exc = exc
+            if attempt < 2:
+                time.sleep(0.5 * (attempt + 1))
+                continue
+            raise VobizError(f"Vobiz unreachable: {exc}") from exc
+        if resp.status_code >= 500 and attempt < 2:
+            time.sleep(0.5 * (attempt + 1))
+            continue
+        break
+    if resp is None:
+        raise VobizError(f"Vobiz unreachable: {last_exc}")
     if resp.status_code >= 400:
         raise VobizError(
             f"Vobiz {resp.status_code}: {resp.text[:400]}",

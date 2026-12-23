@@ -106,7 +106,14 @@ def _get_pool():
 
 
 def _sql(text: str) -> str:
-    return text.replace("?", "%s")
+    """Placeholder translation — sirf Postgres ke liye.
+
+    Phase 2C (CM-R8): pehle ye har backend par chalta tha, isliye SQLite ko `%s` milta tha
+    aur 'near "%": syntax error' aata tha. Documented local mode chalta hi nahi tha.
+    """
+    if _USE_PG:
+        return text.replace("?", "%s")
+    return text
 
 
 def _sqlite_conn():
@@ -451,9 +458,12 @@ def call_stats(days: int = 30) -> dict:
     ) or {}
     total = base.get("total") or 0
     answered = base.get("answered") or 0
+    # Phase 2C (BUG-07): started_at UTC me store hota hai, isliye 'aaj' bhi UTC din se
+    # compare karo. Pehle IST ki date UTC string se milayi ja rahi thi — raat 00:00-05:30
+    # IST ke calls galat din me ginte the.
     today = q1(
         "SELECT COUNT(*) AS n FROM calls WHERE direction = 'inbound' AND substr(started_at, 1, 10) = ?",
-        (datetime.now(timezone.utc).astimezone(IST).strftime("%Y-%m-%d"),),
+        (datetime.now(timezone.utc).strftime("%Y-%m-%d"),),
     ) or {"n": 0}
     return {
         "total": total,

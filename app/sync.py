@@ -298,9 +298,12 @@ def ingest_ledger(payload) -> dict:
             rows = [{"name": data.get("name"), "phone": data.get("mobile"),
                      "balance": data.get("balance") or data.get("openingBalance")}]
         else:  # entry / payment — account ka balance yahan se nahi milta
+            # Phase 2C (BUG-06): pehle entry/payment ka amount "outstanding" ban jaata tha —
+            # yaani ₹500 ka payment karne par kisan ka bakaya ₹500 dikhne lagta tha.
+            # Ab sirf account row (asli balance) hi outstanding badalta hai.
             rows = [{"name": data.get("accountName") or data.get("name"),
                      "phone": data.get("mobile"),
-                     "balance": data.get("amount") or data.get("netAmount"),
+                     "balance": None,
                      "note": f"{entity}: {data.get('crop') or ''}"}]
     else:
         rows = payload.get("rows", []) if isinstance(payload, dict) else []
