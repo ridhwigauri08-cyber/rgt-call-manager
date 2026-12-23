@@ -130,7 +130,14 @@ class Settings:
         self.webhook_token = _env("WEBHOOK_TOKEN", "")
         self.sync_secret = _env("SYNC_SECRET", "")
         self.admin_user = _env("ADMIN_USER", "admin")
-        self.admin_password = _env("ADMIN_PASSWORD", "rgt@2026")
+        # Phase 0: koi default password nahi. Pehle "rgt@2026" chhapa hua tha,
+        # isliye jo deploy env bhool jaata tha wo khula pada tha.
+        self.admin_password = _env("ADMIN_PASSWORD", "")
+        if not self.admin_password or self.admin_password == "rgt@2026":
+            raise RuntimeError(
+                "ADMIN_PASSWORD set nahi hai (ya purana default 'rgt@2026' hai). "
+                ".env / environment me mazboot password daalein, phir app chalayein."
+            )
         self.session_hours = int(_env("SESSION_HOURS", "12"))
         self.cookie_secure = _bool("COOKIE_SECURE", False)
         secret = _env("SESSION_SECRET", "")

@@ -70,7 +70,13 @@ def check_auth(request: Request, body: bytes) -> None:
             return
 
     if not secret and not service_keys:
-        return  # kuch set nahi hai — dev mode
+        # Phase 0: pehle yahan `return` tha (dev mode) — yaani secret set na hone
+        # par /sync/enquiry, /sync/ledger, /sync/catalog aur /voice/sarvam bina
+        # auth ke khule the. Ab fail closed: 503, taaki deploy me kami turant dikhe.
+        raise HTTPException(
+            status_code=503,
+            detail="sync secret set nahi hai (SYNC_SECRET ya KHATABOOK_KEY)",
+        )
     raise HTTPException(status_code=401, detail="invalid sync signature")
 
 

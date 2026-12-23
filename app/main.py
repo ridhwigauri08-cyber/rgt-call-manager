@@ -7,6 +7,7 @@ Two halves:
 from __future__ import annotations
 
 import csv
+import hmac
 import io
 import json
 import tempfile
@@ -103,10 +104,19 @@ async def params(request: Request) -> dict:
 
 
 def check_webhook(request: Request) -> None:
+    """Vobiz webhook token — fail closed.
+
+    Phase 0: pehle WEBHOOK_TOKEN khaali hone par ye check hi nahi karta tha,
+    isliye koi bhi /vobiz/recording ya /vobiz/transcription par forged data
+    bhej kar kisi bhi call ka transcript/recording badal sakta tha.
+    """
     if not settings.webhook_token:
-        return
+        raise HTTPException(
+            status_code=503,
+            detail="webhook token set nahi hai (WEBHOOK_TOKEN)",
+        )
     token = request.query_params.get("token") or ""
-    if token != settings.webhook_token:
+    if not hmac.compare_digest(token, settings.webhook_token):
         raise HTTPException(status_code=403, detail="invalid webhook token")
 
 
