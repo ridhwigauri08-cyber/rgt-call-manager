@@ -2169,7 +2169,7 @@ class OutboundPlanPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: kMatrixBg,
+      backgroundColor: const Color(0xFFF2F5F9),
       appBar: AppBar(
         title: const Text('Outbound plan'),
         actions: const [],
