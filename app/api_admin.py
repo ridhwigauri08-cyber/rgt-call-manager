@@ -13,6 +13,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
 
 from . import analytics, auth, db, kb, outbound, sync
+from .uploads import read_upload
 from .config import fmt_phone, settings
 
 router = APIRouter()
@@ -207,7 +208,7 @@ async def api_kb_upload(request: Request, source: str = Form("admin_app"),
     if suffix not in {".csv", ".xlsx", ".xlsm", ".txt"}:
         raise HTTPException(status_code=400, detail="Sirf .csv ya .xlsx chalega")
     with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as handle:
-        handle.write(await file.read())
+        handle.write(await read_upload(file, label="upload"))
         temp_path = Path(handle.name)
     try:
         report = kb.import_file(temp_path, source, file.filename)
@@ -297,7 +298,7 @@ async def api_audio(request: Request, phone: str = Form(""),
     uploads.mkdir(parents=True, exist_ok=True)
     stamp = db.now_iso().replace(":", "-")
     stored = uploads / f"{stamp}{suffix}"
-    stored.write_bytes(await file.read())
+    stored.write_bytes(await read_upload(file, label="upload"))
 
     transcript, note = _transcribe(stored)
     result = {"ok": True, "stored": stored.name, "transcript": transcript,

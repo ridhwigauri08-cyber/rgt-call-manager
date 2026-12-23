@@ -104,12 +104,25 @@ function intentOf(text: string): string {
   return "";
 }
 
-const CORS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "Content-Type,Authorization",
+// Phase 2C-2 (SEC-16): pehle CORS '*' tha aur function bina auth ka — koi bhi internet se
+// KB questions pooch kar answers nikal sakta tha. Ab origin env se, aur SUPPORT_KEY set ho
+// to header lazmi.
+const ALLOWED_ORIGIN = (Deno.env.get("SUPPORT_CORS_ORIGIN") ?? "").trim();
+
+const CORS: Record<string, string> = {
+  "Access-Control-Allow-Headers": "Content-Type,Authorization,x-support-key",
   "Access-Control-Allow-Methods": "POST,GET,OPTIONS",
   "Content-Type": "application/json",
+  ...(ALLOWED_ORIGIN ? { "Access-Control-Allow-Origin": ALLOWED_ORIGIN, Vary: "Origin" } : {}),
 };
+
+function authOk(request: Request): boolean {
+  const expected = (Deno.env.get("SUPPORT_KEY") ?? "").trim();
+  if (!expected) return true;   // key set nahi — purana behaviour (README me set karna likha hai)
+  const url = new URL(request.url);
+  const given = (request.headers.get("x-support-key") ?? url.searchParams.get("key") ?? "").trim();
+  return given === expected;
+}
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: CORS });
@@ -215,6 +228,7 @@ async function logChat(question: string, phone: string, answered: boolean, sourc
 export default {
   async fetch(request: Request): Promise<Response> {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+    if (!authOk(request)) return json({ ok: false, error: "support key galat hai" }, 401);
 
     if (request.method === "GET") {
       const { rows } = await pool.query<{ n: string }>(
@@ -298,7 +312,11 @@ export default {
         enquiry_id: null,
       });
     } catch (error) {
-      return json({ error: "database_error", detail: String(error).slice(0, 300) }, 500);
+      // Phase 2C-2 (SEC-16): DB error ka poora text (connection string, SQL) client ko nahi.
+      // Console me poora, client ko sirf ref.
+      const ref = Math.random().toString(36).slice(2, 10);
+      console.error("support function error", ref, String(error).slice(0, 500));
+      return json({ ok: false, error: "server_error", ref }, 500);
     }
   },
 };

@@ -10,6 +10,7 @@ Local dev/test me DATABASE_URL khaali chhod dein to yeh SQLite par gir jata hai
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from decimal import Decimal
 from contextlib import contextmanager
@@ -329,8 +330,23 @@ def update_call(call_id: int, **fields) -> None:
     ex(f"UPDATE calls SET {sets} WHERE id = ?", tuple(clean.values()) + (call_id,))
 
 
+_SECRET_RE = re.compile(r"(?i)\b(token|key|api_key|apikey|secret|password|auth)=([^&\s\"'\\]+)")
+
+
+def redact(text: str) -> str:
+    """Phase 2C-2 (SEC-15): URL/JSON me aaye token-key-secret ko mask karo.
+
+    Pehle call_events me poora webhook body (token ke saath) plain pada rehta tha —
+    DB dekho to koi bhi live key copy kar sakta tha.
+    """
+    if not text:
+        return text
+    return _SECRET_RE.sub(lambda m: m.group(1) + "=***", text)
+
+
 def add_event(call_uuid: str, event: str, payload: dict | str) -> None:
     body = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False)
+    body = redact(body)
     ex(
         "INSERT INTO call_events (call_uuid, event, payload, created_at) VALUES (?, ?, ?, ?)",
         (call_uuid, event, body[:20000], now_iso()),

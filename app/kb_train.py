@@ -26,6 +26,7 @@ from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import JSONResponse
 
 from . import auth, db, kb
+from .uploads import MAX_DOC_BYTES, read_upload
 from .config import settings
 
 router = APIRouter()
@@ -236,7 +237,7 @@ async def train_pdf(request: Request, file: UploadFile = File(...), title: str =
         _session(request)
     except PermissionError:
         return _err("login chahiye", 401)
-    data = await file.read()
+    data = await read_upload(file, limit=MAX_DOC_BYTES, label="training file")
     text, note = _pdf_text(data)
     if not text:
         return _err(note or "PDF me text nahi mila", 422)

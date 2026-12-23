@@ -21,6 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from . import analytics, api_admin, api_live, api_mcp, auth, db, kb, kb_train, outbound, sync, vobiz
+from .uploads import MAX_DOC_BYTES, read_upload
 from .config import BASE_DIR, digits, fmt_phone, settings
 
 BUILD = "2026-12-20 · v2.1.0"
@@ -640,7 +641,7 @@ async def import_submit(request: Request, source: str = Form("admin_app"),
         return RedirectResponse(
             "/import?error=Sirf .csv ya .xlsx file chalegi", status_code=303)
     with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as handle:
-        handle.write(await file.read())
+        handle.write(await read_upload(file, limit=MAX_DOC_BYTES, label="import file"))
         temp_path = Path(handle.name)
     try:
         report = kb.import_file(temp_path, source, file.filename)
